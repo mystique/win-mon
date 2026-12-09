@@ -1,6 +1,6 @@
 # Win Mon
 
-Win Mon 1.5 在 Windows 11 任务栏上显示实时网速和内存占用。任务栏也支持显示 CPU 和 NVIDIA GPU 的占用率与温度。桌面悬浮窗单独显示网络活动。
+Win Mon 1.6 在 Windows 11 任务栏上显示实时网速和内存占用。任务栏也支持显示 CPU 和 NVIDIA GPU 的占用率与温度。桌面悬浮窗单独显示网络活动。
 
 Win Mon 没有主窗口。所有设置都在右键菜单中。Win Mon 默认以普通权限启动。
 
