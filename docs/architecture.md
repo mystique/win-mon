@@ -30,8 +30,9 @@ flowchart TD
     Reader --> Windows[Windows 网络接口与连接分类]
     Reader -->|NetworkObservation| Core[WinMonCore]
     Core -->|RateDisplay| Host
+    Host --> CPU[CpuReader]
     Host --> GPU[NvidiaGpuReader]
-    Host -->|网速、GPU 和内存读数| Strip[RateStrip]
+    Host -->|网速、CPU、GPU 和内存读数| Strip[RateStrip]
     Host --> Floating[FloatingRateDisplay]
     Floating --> Renderer[FloatingRateRenderer]
     Host --> Settings[OperatorSettings / LaunchAtLogin]
@@ -47,12 +48,14 @@ flowchart TD
 | 消息宿主 | 持有核心对象与显示对象；触发采样、打开菜单并响应系统广播 | [TrayMessageWindow.cpp](../src/WinMon/app/TrayMessageWindow.cpp) |
 | 核心逻辑 | 计算速率，维护网络选择，生成菜单模型，检查入口状态 | [WinMonCore.cpp](../src/WinMonCore/WinMonCore.cpp) |
 | 网络读取 | 读取系统计数器，缓存经典「网络连接」分类，生成网络快照 | [NetworkObservationReader.cpp](../src/WinMon/platform/NetworkObservationReader.cpp) |
+| CPU 读取 | 使用 Win32 PDH 计数器获取总占用率；托盘启动后在后台线程探测并调用 CPUID SDK | [CpuReader.cpp](../src/WinMon/platform/CpuReader.cpp) |
 | GPU 读取 | 从系统目录加载 `nvapi64.dll`，选择首块同时提供占用率和核心温度的显卡 | [NvidiaGpuReader.cpp](../src/WinMon/platform/NvidiaGpuReader.cpp) |
 | 任务栏读数 | 嵌入主任务栏，检查空闲区域，绘制启用组，响应主题和 DPI 变化 | [RateStrip.cpp](../src/WinMon/taskbar/RateStrip.cpp) |
 | 悬浮窗宿主 | 管理本体窗口与阴影窗口；响应拖动与双击，保存位置并控制动画定时器 | [FloatingRateDisplay.cpp](../src/WinMon/floating/FloatingRateDisplay.cpp) |
 | 悬浮窗渲染 | 管理采样历史、圆环与水波；绘制曲线、读数并复用绘制资源 | [FloatingRateRenderer.cpp](../src/WinMon/floating/FloatingRateRenderer.cpp) |
 | 显示设置 | 读取和保存当前用户的显示偏好与悬浮窗位置 | [OperatorSettings.cpp](../src/WinMon/settings/OperatorSettings.cpp) |
-| 登录启动 | 管理当前用户的 Windows 登录启动项 | [LaunchAtLogin.cpp](../src/WinMon/platform/LaunchAtLogin.cpp) |
+| 启动权限 | 保存启动权限偏好，完成跨权限的单实例交接 | [PrivilegeRestart.cpp](../src/WinMon/app/PrivilegeRestart.cpp) |
+| 登录启动 | 管理当前用户的注册表启动项和管理员登录计划任务 | [LaunchAtLogin.cpp](../src/WinMon/platform/LaunchAtLogin.cpp) |
 
 ## 采样与数据流
 
@@ -65,7 +68,7 @@ flowchart TD
 5. 消息宿主把同一次采样结果送到任务栏读数和悬浮窗。
 6. 监控网络切换时，消息宿主重置悬浮窗的图形历史。
 
-任务栏读数开启时，消息宿主在同一定时器中按勾选项读取内存和 GPU。内存调用 `GlobalMemoryStatusEx`。GPU 调用 `NvidiaGpuReader::Read()`。读取失败的组用「--」代替数值。悬浮窗只使用网络采样。
+CPU 读数开启时，消息宿主调用 `CpuReader::Read()` 采样总占用率，同时获取后台线程最近一次温度读数。任务栏内存和 GPU 读数开启时，宿主在同一定时器中分别调用 `GlobalMemoryStatusEx` 和 `NvidiaGpuReader::Read()`。读取失败的数值显示为「--」。悬浮窗只使用网络采样。
 
 速率单位按 1000 进位，分为「K/s」、「M/s」和「G/s」。首次采样没有前值，显示零速率。计数器回退时，对应方向不计算负速率。
 
@@ -105,7 +108,7 @@ flowchart TD
 
 `WinMonCore` 生成 `OperatorMenuItem` 模型。消息宿主把模型转换为原生 `CMenu`。用户完成菜单选择后，`WinMonCore` 返回 `OperatorAction`。消息宿主执行对应的 Windows 操作。菜单构造失败或提前退出时，作用域对象取消核心中的菜单状态。
 
-显示偏好保存在 `HKEY_CURRENT_USER\Software\Win Mon`。登录启动单独使用当前用户 `Run` 项，指向当前可执行文件。监控网络选择和双击循环方向只保存在内存中。
+显示偏好和 `RunAsAdministrator` 保存在 `HKEY_CURRENT_USER\Software\Win Mon`。登录启动按保存的权限选用当前用户的 `Run` 项或交互式登录计划任务。切换权限时，先确认新启动项可用，再清除旧项。新进程确认账户和令牌权限后，会等待旧进程拆除托盘并释放单实例锁。监控网络选择和双击循环方向只保存在内存中。
 
 任务栏显示内容分别保存为以下三个 DWORD：
 

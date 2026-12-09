@@ -14,6 +14,7 @@ public:
     int ExitInstance() override;
 
 private:
+    void ChangePrivilege(bool elevated);
     void ReleaseInstanceGuard() noexcept;
 
     HANDLE instanceGuard_ = nullptr;

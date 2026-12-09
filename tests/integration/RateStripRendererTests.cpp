@@ -275,3 +275,43 @@ TEST_CASE("NVIDIA probe uses actual readings to determine availability", "[integ
         CHECK_FALSE(reader.Read().has_value());
     }
 }
+
+TEST_CASE("CPU and GPU taskbar groups draw independent readings", "[integration][rendering]")
+{
+    RateStrip strip;
+    strip.SetContentVisible(false, false, true, true);
+    strip.SetRates(L"invalid", L"invalid");
+    const SIZE size = RateStrip::SizeForDpi(96, false, 3, false, true, true);
+    REQUIRE(size.cx == RateStrip::CpuWidth + RateStrip::GroupGap + RateStrip::GpuWidth);
+    strip.SetGpuSample(GpuSample{68, 64});
+
+    for (bool left : {true, false})
+    {
+        REQUIRE(strip.SetTaskbarDisplayOnLeft(left));
+        test::DibSurface surface(size);
+        strip.SetCpuSample({});
+        REQUIRE(strip.RenderToDc(surface.dc, size, false));
+        const std::vector<DWORD> missing(surface.pixels, surface.pixels + size.cx * size.cy);
+        strip.SetCpuSample(CpuSample{.load = 100});
+        REQUIRE(strip.RenderToDc(surface.dc, size, false));
+        const int lowerRow = size.cx * size.cy / 2;
+        CHECK_FALSE(std::equal(missing.begin(), missing.begin() + lowerRow, surface.pixels));
+        CHECK(std::equal(missing.begin() + lowerRow, missing.end(), surface.pixels + lowerRow));
+
+        strip.SetCpuSample(CpuSample{100, 102});
+        REQUIRE(strip.RenderToDc(surface.dc, size, false));
+        bool cpuRowsChanged[2]{};
+        for (int y = 0; y < size.cy; ++y)
+        {
+            const int row = y * size.cx;
+            cpuRowsChanged[y >= size.cy / 2] |=
+                !std::equal(missing.begin() + row, missing.begin() + row + RateStrip::CpuWidth,
+                    surface.pixels + row);
+            const int gpuStart = row + RateStrip::CpuWidth + RateStrip::GroupGap;
+            REQUIRE(std::equal(missing.begin() + gpuStart, missing.begin() + row + size.cx,
+                surface.pixels + gpuStart));
+        }
+        CHECK(cpuRowsChanged[0]);
+        CHECK(cpuRowsChanged[1]);
+    }
+}

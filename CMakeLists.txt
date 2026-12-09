@@ -42,7 +42,8 @@ file(GLOB_RECURSE WINMON_SOURCES CONFIGURE_DEPENDS
 )
 add_executable(WinMon WIN32 ${WINMON_SOURCES})
 target_include_directories(WinMon PRIVATE src/WinMon)
-target_link_libraries(WinMon PRIVATE WinMonCore Shell32 Iphlpapi d2d1 dwrite windowscodecs ole32)
+target_link_libraries(WinMon PRIVATE WinMonCore Shell32 Iphlpapi Pdh d2d1 dwrite windowscodecs
+    ole32 oleaut32 Advapi32 Taskschd)
 set_target_properties(WinMon PROPERTIES
     VS_DPI_AWARE "PerMonitor"
     INTERPROCEDURAL_OPTIMIZATION_RELEASE ON

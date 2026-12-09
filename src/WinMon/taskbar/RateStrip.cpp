@@ -152,9 +152,10 @@ void RateStrip::SetRates(
     }
 }
 
-void RateStrip::SetContentVisible(bool rates, bool memory, bool gpu) noexcept
+void RateStrip::SetContentVisible(bool rates, bool memory, bool gpu, bool cpu) noexcept
 {
-    if (!rates && !memory && !gpu) return;
+    if (!rates && !memory && !gpu && !cpu) return;
+    cpuVisible_ = cpu;
     gpuVisible_ = gpu;
     ratesVisible_ = rates;
     memoryVisible_ = memory;
@@ -163,6 +164,12 @@ void RateStrip::SetContentVisible(bool rates, bool memory, bool gpu) noexcept
         naturalSize_ = MeasureSize(taskbar_);
         static_cast<void>(Refresh());
     }
+}
+
+void RateStrip::SetCpuSample(const CpuSample& sample)
+{
+    cpuLoad_ = (sample.load ? std::to_wstring(*sample.load) : L"--") + L"%";
+    cpuTemperature_ = (sample.celsius ? std::to_wstring(*sample.celsius) : L"--") + L"\u00b0C";
 }
 
 void RateStrip::SetGpuSample(std::optional<GpuSample> sample)
@@ -435,7 +442,9 @@ HWND RateStrip::FindNotificationArea(HWND taskbar) noexcept
 
 CSize RateStrip::MeasureSize(HWND taskbar)
 {
-    const SIZE size = SizeForDpi(GetDpiForWindow(taskbar), memoryVisible_, memoryAmountChars_, ratesVisible_, gpuVisible_);
+    const SIZE size = SizeForDpi(
+        GetDpiForWindow(taskbar), memoryVisible_, memoryAmountChars_, ratesVisible_,
+        gpuVisible_, cpuVisible_);
     return {size.cx, size.cy};
 }
 
@@ -515,14 +524,16 @@ bool RateStrip::RenderToDc(HDC dc, SIZE size, bool lightTheme, bool hitTestableB
     if (FAILED(d2dTarget_->BindDC(dc, &bounds))) return false;
     d2dTarget_->BeginDraw();
     d2dTarget_->Clear(D2D1::ColorF(0, hitTestableBackground ? (1.0f / 255.0f) : 0.0f));
-    const float stripWidth = SizeForDpi(96, memoryVisible_, memoryAmountChars_, ratesVisible_, gpuVisible_).cx * (55.0f / 94);
+    const auto sizeAt96Dpi = SizeForDpi(
+        96, memoryVisible_, memoryAmountChars_, ratesVisible_, gpuVisible_, cpuVisible_);
+    const float stripWidth = sizeAt96Dpi.cx * (55.0f / 94);
     d2dTarget_->SetTransform(D2D1::Matrix3x2F::Scale(size.cx / stripWidth, size.cy / 22.0f));
     if (ratesVisible_)
     {
         led::Draw(d2dTarget_.Get(), d2dBrush_.Get(), up, up, 2, 8, 0x61e5b7, 1, 1, lightTheme, !taskbarDisplayOnLeft_, true);
         led::Draw(d2dTarget_.Get(), d2dBrush_.Get(), down, down, 2, 19, 0x32bdeb, 1, 1, lightTheme, !taskbarDisplayOnLeft_, true);
     }
-    if (gpuVisible_ || memoryVisible_)
+    if (cpuVisible_ || gpuVisible_ || memoryVisible_)
     {
         constexpr float gap = GroupGap * (55.0f / 94);
         float groupEnd = ratesVisible_ ? 55.0f : 0.0f;
@@ -594,10 +605,19 @@ bool RateStrip::RenderToDc(HDC dc, SIZE size, bool lightTheme, bool hitTestableB
                 x += cellWidth(i);
             }
         };
+        constexpr punctum::Glyph thermometer{0, {4, 10, 10, 14, 14, 31, 14}};
+        if (cpuVisible_)
+        {
+            constexpr punctum::Glyph processor{0, {21, 31, 17, 21, 17, 31, 21}};
+            beginGroup(CpuWidth * (55.0f / 94));
+            drawRow(cpuLoad_, processor, 8, lightTheme ? 0x003923 : 0x9affd4,
+                lightTheme ? 0x003923 : 0x61e5b7);
+            drawRow(cpuTemperature_, thermometer, 19, lightTheme ? 0x003452 : 0x80e4ff,
+                lightTheme ? 0x003452 : 0x32bdeb);
+        }
         if (gpuVisible_)
         {
             constexpr punctum::Glyph chip{0, {10, 31, 17, 27, 17, 31, 10}};
-            constexpr punctum::Glyph thermometer{0, {4, 10, 10, 14, 14, 31, 14}};
             beginGroup(GpuWidth * (55.0f / 94));
             drawRow(gpuLoad_, chip, 8, lightTheme ? 0x003923 : 0x9affd4, lightTheme ? 0x003923 : 0x61e5b7);
             drawRow(gpuTemperature_, thermometer, 19, lightTheme ? 0x003452 : 0x80e4ff, lightTheme ? 0x003452 : 0x32bdeb);

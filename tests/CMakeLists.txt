@@ -18,16 +18,20 @@ target_include_directories(WinMonTestRendering PUBLIC ../src/WinMon)
 target_link_libraries(WinMonTestRendering PUBLIC d2d1 windowscodecs ole32)
 
 add_library(WinMonTestWindows STATIC
+    ../src/WinMon/platform/CpuReader.cpp
     ../src/WinMon/platform/NvidiaGpuReader.cpp
     ../src/WinMon/platform/LaunchAtLogin.cpp
+    ../src/WinMon/platform/AdministratorSignIn.cpp
+    ../src/WinMon/platform/ProcessIdentity.cpp
     ../src/WinMon/settings/OperatorSettings.cpp
     ../src/WinMon/floating/FloatingRateDisplay.cpp
     ../src/WinMon/taskbar/RateStrip.cpp
     ../src/WinMon/app/TrayMessageWindow.cpp
+    ../src/WinMon/app/PrivilegeRestart.cpp
 )
 target_include_directories(WinMonTestWindows PUBLIC ../src/WinMon)
 target_link_libraries(WinMonTestWindows PUBLIC WinMonCore WinMonTestNetwork WinMonTestRendering
-    Shell32 Iphlpapi d2d1 dwrite windowscodecs ole32 oleaut32 Advapi32)
+    Shell32 Iphlpapi Pdh d2d1 dwrite windowscodecs ole32 oleaut32 Advapi32 Taskschd)
 
 add_executable(WinMonUnitTests
     support/UnitMain.cpp

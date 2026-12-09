@@ -4,6 +4,7 @@
 #pragma once
 
 #include <afxwin.h>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,7 @@ public:
     TrayMessageWindow() noexcept;
     [[nodiscard]] bool Initialize();
     void Shutdown() noexcept;
+    void SetPrivilegeChangeHandler(std::function<void(bool)> handler);
     // Commands and the live menu model are shared by every operator entry.
     void ExecuteOperatorAction(winmon::OperatorAction action);
     [[nodiscard]] winmon::OperatorMenuToggles MenuToggles() const;
@@ -52,12 +54,14 @@ private:
 
     DECLARE_MESSAGE_MAP()
 
+    CpuReader cpuReader_;
     NvidiaGpuReader gpuReader_;
     RateStrip rateStrip_;
     FloatingRateDisplay floatingRateDisplay_;
     winmon::ShellLifecycle shellLifecycle_;
     winmon::WinMonCore core_;
     NetworkObservationReader networkReader_;
+    std::function<void(bool)> privilegeChangeHandler_;
     std::uint64_t displayedNetworkGeneration_ = 0;
     bool trayIconAdded_ = false;
     bool taskbarTextVisible_ = true;

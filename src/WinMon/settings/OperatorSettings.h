@@ -10,6 +10,8 @@ namespace settings
 {
 [[nodiscard]] winmon::OperatorMenuToggles LoadStartupToggles(bool gpuAvailable = false) noexcept;
 [[nodiscard]] bool IsLightTheme() noexcept;
+[[nodiscard]] bool IsRunAsAdministrator() noexcept;
+bool SetRunAsAdministrator(bool enabled) noexcept;
 [[nodiscard]] bool IsTaskbarTextVisible() noexcept;
 bool SetTaskbarTextVisible(bool visible) noexcept;
 [[nodiscard]] bool IsTrayIconVisible() noexcept;
@@ -22,6 +24,8 @@ bool SetFloatingChartsVisible(bool visible) noexcept;
 bool SetFloatingTextVisible(bool visible) noexcept;
 [[nodiscard]] bool IsTaskbarRatesVisible() noexcept;
 bool SetTaskbarGpuVisible(bool visible) noexcept;
+[[nodiscard]] bool IsTaskbarCpuVisible() noexcept;
+bool SetTaskbarCpuVisible(bool visible) noexcept;
 bool SetTaskbarRatesVisible(bool visible) noexcept;
 [[nodiscard]] bool IsTaskbarMemoryVisible() noexcept;
 bool SetTaskbarMemoryVisible(bool visible) noexcept;

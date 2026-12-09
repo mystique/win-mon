@@ -83,6 +83,11 @@ END_MESSAGE_MAP()
 
 TrayMessageWindow::TrayMessageWindow() noexcept : shellLifecycle_(*this) {}
 
+void TrayMessageWindow::SetPrivilegeChangeHandler(std::function<void(bool)> handler)
+{
+    privilegeChangeHandler_ = std::move(handler);
+}
+
 bool TrayMessageWindow::Initialize()
 {
     if (kTaskbarCreatedMessage == 0)
@@ -113,7 +118,9 @@ bool TrayMessageWindow::Initialize()
     taskbarTextVisible_ = startup.taskbarTextVisible;
     trayIconVisible_ = startup.trayIconVisible;
     floatingDisplayEnabled_ = startup.floatingDisplayEnabled;
-    rateStrip_.SetContentVisible(startup.taskbarRatesVisible, startup.taskbarMemoryVisible, startup.gpuVisible);
+    rateStrip_.SetContentVisible(
+        startup.taskbarRatesVisible, startup.taskbarMemoryVisible, startup.gpuVisible,
+        startup.cpuVisible);
     rateStrip_.SetContextMenuOwner(GetSafeHwnd(), kDisplayContextMenuMessage);
     rateStrip_.SetContextMenuEnabled(startup.taskbarContextMenuEnabled);
     static_cast<void>(rateStrip_.SetTaskbarDisplayOnLeft(startup.taskbarDisplayOnLeft));
@@ -149,6 +156,7 @@ bool TrayMessageWindow::Initialize()
         }
     }
     MaintainMenuAccess();
+    cpuReader_.Start();
     return true;
 }
 
@@ -163,6 +171,7 @@ void TrayMessageWindow::Shutdown() noexcept
     {
         DestroyWindow();
     }
+    cpuReader_.Stop();
 }
 
 LRESULT TrayMessageWindow::OnTaskbarCreated(WPARAM, LPARAM)
@@ -211,6 +220,10 @@ void TrayMessageWindow::SampleRates()
     {
         floatingRateDisplay_.ResetHistory();
         displayedNetworkGeneration_ = display.networkGeneration;
+    }
+    if (rateStrip_.IsCpuVisible() && taskbarTextVisible_)
+    {
+        rateStrip_.SetCpuSample(cpuReader_.Read());
     }
     if (rateStrip_.IsGpuVisible() && taskbarTextVisible_)
     {
@@ -400,7 +413,8 @@ void TrayMessageWindow::RemoveTrayIcon() noexcept
 winmon::OperatorMenuToggles TrayMessageWindow::MenuToggles() const
 {
     const HWND floating = floatingRateDisplay_.GetSafeHwnd();
-    return {.startAtSignInEnabled = autostart::IsEnabled(),
+    const bool administrator = settings::IsRunAsAdministrator();
+    return {.startAtSignInEnabled = autostart::IsEnabled(administrator),
         .taskbarContextMenuEnabled = rateStrip_.IsContextMenuEnabled(),
         .floatingDisplayEnabled = floatingDisplayEnabled_,
         .taskbarDisplayOnLeft = rateStrip_.IsTaskbarDisplayOnLeft(),
@@ -414,7 +428,9 @@ winmon::OperatorMenuToggles TrayMessageWindow::MenuToggles() const
         .taskbarMemoryVisible = rateStrip_.IsMemoryVisible(),
         .taskbarRatesVisible = rateStrip_.IsRatesVisible(),
         .gpuAvailable = gpuReader_.Available(),
-        .gpuVisible = rateStrip_.IsGpuVisible()};
+        .gpuVisible = rateStrip_.IsGpuVisible(),
+        .cpuVisible = rateStrip_.IsCpuVisible(),
+        .runAsAdministrator = administrator};
 }
 
 void TrayMessageWindow::MaintainMenuAccess()
@@ -492,12 +508,26 @@ void TrayMessageWindow::ExecuteOperatorAction(winmon::OperatorAction action)
             [&] { trayIconVisible_ = previous; return EnsureTrayIcon(); }));
         break;
     }
+    case winmon::OperatorActionKind::EnableRunAsAdministrator:
+    case winmon::OperatorActionKind::DisableRunAsAdministrator:
+        if (privilegeChangeHandler_)
+        {
+            privilegeChangeHandler_(action.kind == winmon::OperatorActionKind::EnableRunAsAdministrator);
+        }
+        break;
     case winmon::OperatorActionKind::EnableStartAtSignIn:
-        static_cast<void>(autostart::Enable());
-        break;
     case winmon::OperatorActionKind::DisableStartAtSignIn:
-        static_cast<void>(autostart::Disable());
+    {
+        const bool administrator = settings::IsRunAsAdministrator();
+        const bool changed = action.kind == winmon::OperatorActionKind::EnableStartAtSignIn
+            ? autostart::Enable(administrator) : autostart::Disable(administrator);
+        if (!changed)
+        {
+            MessageBoxW(L"Win Mon could not change its sign-in setting.", L"Win Mon",
+                MB_OK | MB_ICONERROR);
+        }
         break;
+    }
     case winmon::OperatorActionKind::EnableTaskbarContextMenu:
     case winmon::OperatorActionKind::DisableTaskbarContextMenu:
     {
@@ -566,6 +596,8 @@ void TrayMessageWindow::ExecuteOperatorAction(winmon::OperatorAction action)
             [&] { return floatingRateDisplay_.SetOpacity(previous); }));
         break;
     }
+    case winmon::OperatorActionKind::ShowTaskbarCpu:
+    case winmon::OperatorActionKind::HideTaskbarCpu:
     case winmon::OperatorActionKind::ShowTaskbarGpu:
     case winmon::OperatorActionKind::HideTaskbarGpu:
     case winmon::OperatorActionKind::ShowTaskbarRates:
@@ -576,7 +608,12 @@ void TrayMessageWindow::ExecuteOperatorAction(winmon::OperatorAction action)
         using Kind = winmon::OperatorActionKind;
         auto selection = MenuToggles();
         bool saved;
-        if (action.kind == Kind::ShowTaskbarGpu || action.kind == Kind::HideTaskbarGpu)
+        if (action.kind == Kind::ShowTaskbarCpu || action.kind == Kind::HideTaskbarCpu)
+        {
+            selection.cpuVisible = action.kind == Kind::ShowTaskbarCpu;
+            saved = settings::SetTaskbarCpuVisible(selection.cpuVisible);
+        }
+        else if (action.kind == Kind::ShowTaskbarGpu || action.kind == Kind::HideTaskbarGpu)
         {
             selection.gpuVisible = action.kind == Kind::ShowTaskbarGpu;
             saved = settings::SetTaskbarGpuVisible(selection.gpuVisible);
@@ -593,7 +630,9 @@ void TrayMessageWindow::ExecuteOperatorAction(winmon::OperatorAction action)
         }
         if (saved)
         {
-            rateStrip_.SetContentVisible(selection.taskbarRatesVisible, selection.taskbarMemoryVisible, selection.gpuVisible);
+            rateStrip_.SetContentVisible(
+                selection.taskbarRatesVisible, selection.taskbarMemoryVisible, selection.gpuVisible,
+                selection.cpuVisible);
             MaintainMenuAccess();
         }
         else

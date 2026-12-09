@@ -151,16 +151,20 @@ bool CanApplyOperatorAction(OperatorActionKind action, const OperatorMenuToggles
     bool taskbar = toggles.taskbarTextVisible && toggles.taskbarContextMenuEnabled && toggles.taskbarDisplayAvailable;
     bool tray = toggles.trayIconVisible;
     bool floating = toggles.floatingDisplayEnabled && toggles.floatingDisplayAvailable;
+    const bool gpuShown = toggles.gpuAvailable && toggles.gpuVisible;
     switch (action)
     {
+    case OperatorActionKind::HideTaskbarCpu:
+        return toggles.taskbarRatesVisible || toggles.taskbarMemoryVisible || gpuShown;
     case OperatorActionKind::ShowTaskbarGpu:
         return toggles.gpuAvailable;
     case OperatorActionKind::HideTaskbarGpu:
-        return toggles.gpuAvailable && (toggles.taskbarRatesVisible || toggles.taskbarMemoryVisible);
+        return toggles.gpuAvailable &&
+            (toggles.taskbarRatesVisible || toggles.taskbarMemoryVisible || toggles.cpuVisible);
     case OperatorActionKind::HideTaskbarRates:
-        return toggles.taskbarMemoryVisible || (toggles.gpuAvailable && toggles.gpuVisible);
+        return toggles.taskbarMemoryVisible || gpuShown || toggles.cpuVisible;
     case OperatorActionKind::HideTaskbarMemory:
-        return toggles.taskbarRatesVisible || (toggles.gpuAvailable && toggles.gpuVisible);
+        return toggles.taskbarRatesVisible || gpuShown || toggles.cpuVisible;
     case OperatorActionKind::HideTaskbarText:
     case OperatorActionKind::DisableTaskbarContextMenu:
         taskbar = false;
@@ -280,6 +284,14 @@ std::vector<OperatorMenuItem> WinMonCore::BuildOperatorMenu(
         rates.enabled = !rates.checked || CanApplyOperatorAction(OperatorActionKind::HideTaskbarRates, toggles);
         AddChoice(rates, {{rates.checked ? OperatorActionKind::HideTaskbarRates : OperatorActionKind::ShowTaskbarRates}});
         content.children.push_back(std::move(rates));
+        OperatorMenuItem cpu;
+        cpu.label = L"CPU";
+        cpu.checked = toggles.cpuVisible;
+        const auto cpuAction = cpu.checked ? OperatorActionKind::HideTaskbarCpu
+                                           : OperatorActionKind::ShowTaskbarCpu;
+        cpu.enabled = CanApplyOperatorAction(cpuAction, toggles);
+        AddChoice(cpu, {{cpuAction}});
+        content.children.push_back(std::move(cpu));
         if (toggles.gpuAvailable)
         {
             OperatorMenuItem gpu;
@@ -367,6 +379,14 @@ std::vector<OperatorMenuItem> WinMonCore::BuildOperatorMenu(
         menu.push_back(std::move(floatingDisplayOpacity));
     }
     menu.push_back({.separator = true});
+
+    OperatorMenuItem administrator;
+    administrator.label = L"Run as administrator";
+    administrator.checked = toggles.runAsAdministrator;
+    AddChoice(administrator, {{administrator.checked
+        ? OperatorActionKind::DisableRunAsAdministrator
+        : OperatorActionKind::EnableRunAsAdministrator}});
+    menu.push_back(std::move(administrator));
 
     OperatorMenuItem startAtSignIn;
     startAtSignIn.label = L"Start at Sign-in";

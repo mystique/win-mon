@@ -13,7 +13,9 @@ struct BooleanSetting
     bool (*write)(bool) noexcept;
 };
 const BooleanSetting flags[]{
+    {L"RunAsAdministrator", false, settings::IsRunAsAdministrator, settings::SetRunAsAdministrator},
     {L"TaskbarRatesVisible", true, settings::IsTaskbarRatesVisible, settings::SetTaskbarRatesVisible},
+    {L"TaskbarCpuVisible", false, settings::IsTaskbarCpuVisible, settings::SetTaskbarCpuVisible},
     {L"TaskbarMemoryVisible", true, settings::IsTaskbarMemoryVisible, settings::SetTaskbarMemoryVisible},
     {L"TaskbarTextVisible", true, settings::IsTaskbarTextVisible, settings::SetTaskbarTextVisible},
     {L"TrayIconVisible", true, settings::IsTrayIconVisible, settings::SetTrayIconVisible},
@@ -155,4 +157,16 @@ TEST_CASE("GPU-only preferences survive an unavailable driver", "[integration][r
     const auto restored = settings::LoadStartupToggles(true);
     CHECK_FALSE(restored.taskbarRatesVisible);
     CHECK(restored.gpuVisible);
+}
+
+TEST_CASE("CPU-only preferences apply at startup", "[integration][registry]")
+{
+    test::IsolatedRegistry registry;
+    CHECK_FALSE(settings::LoadStartupToggles().cpuVisible);
+    REQUIRE(settings::SetTaskbarCpuVisible(true));
+    REQUIRE(settings::SetTaskbarRatesVisible(false));
+    REQUIRE(settings::SetTaskbarMemoryVisible(false));
+    const auto restored = settings::LoadStartupToggles();
+    CHECK_FALSE(restored.taskbarRatesVisible);
+    CHECK(restored.cpuVisible);
 }

@@ -3,15 +3,13 @@
 
 #pragma once
 
+#include <optional>
+
 namespace autostart
 {
-// Returns true if the Win Mon Run key entry exists under HKCU.
-[[nodiscard]] bool IsEnabled() noexcept;
-
-// Writes the Run key entry pointing at the current executable (quoted path).
-// Returns true on success.
-[[nodiscard]] bool Enable() noexcept;
-
-// Removes the Run key entry. Returns true if removed or was already absent.
-[[nodiscard]] bool Disable() noexcept;
+// An empty result means the selected sign-in registration could not be read.
+[[nodiscard]] std::optional<bool> Query(bool elevated);
+[[nodiscard]] bool IsEnabled(bool elevated = false);
+[[nodiscard]] bool Enable(bool elevated = false);
+[[nodiscard]] bool Disable(bool elevated = false);
 }

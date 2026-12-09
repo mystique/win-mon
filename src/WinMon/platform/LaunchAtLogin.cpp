@@ -2,6 +2,7 @@
 // Copyright (c) 2026 mk2.app
 
 #include "platform/LaunchAtLogin.h"
+#include "platform/AdministratorSignIn.h"
 
 #include <windows.h>
 
@@ -14,9 +15,17 @@ constexpr wchar_t kValueName[] = L"Win Mon";
 // access must be KEY_QUERY_VALUE or KEY_SET_VALUE.
 struct RunKey final
 {
-    explicit RunKey(REGSAM access) noexcept
+    explicit RunKey(REGSAM access, bool create = false) noexcept
     {
-        status = RegOpenKeyExW(HKEY_CURRENT_USER, kRunKey, 0, access, &handle);
+        if (create)
+        {
+            status = RegCreateKeyExW(HKEY_CURRENT_USER, kRunKey, 0, nullptr,
+                REG_OPTION_NON_VOLATILE, access, nullptr, &handle, nullptr);
+        }
+        else
+        {
+            status = RegOpenKeyExW(HKEY_CURRENT_USER, kRunKey, 0, access, &handle);
+        }
     }
     ~RunKey() noexcept
     {
@@ -32,16 +41,38 @@ struct RunKey final
 namespace autostart
 {
 
-bool IsEnabled() noexcept
+std::optional<bool> Query(bool elevated)
 {
+    if (elevated)
+    {
+        return administrator::Query();
+    }
     const RunKey key{KEY_QUERY_VALUE};
-    if (!key.ok()) return false;
-    const LSTATUS queryStatus = RegQueryValueExW(key.handle, kValueName, nullptr, nullptr, nullptr, nullptr);
-    return queryStatus == ERROR_SUCCESS;
+    const LSTATUS status = key.ok()
+        ? RegQueryValueExW(key.handle, kValueName, nullptr, nullptr, nullptr, nullptr)
+        : key.status;
+    if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND)
+    {
+        return false;
+    }
+    if (status != ERROR_SUCCESS)
+    {
+        return {};
+    }
+    return true;
 }
 
-bool Enable() noexcept
+bool IsEnabled(bool elevated)
 {
+    return Query(elevated).value_or(false);
+}
+
+bool Enable(bool elevated)
+{
+    if (elevated)
+    {
+        return administrator::Enable();
+    }
     wchar_t rawPath[MAX_PATH] = {};
     const DWORD charsWritten = GetModuleFileNameW(nullptr, rawPath, MAX_PATH);
     // == 0: API failure; == MAX_PATH: buffer full, path truncated — both invalid
@@ -55,7 +86,7 @@ bool Enable() noexcept
     // The debug secure CRT can fill the unused destination after copying.
     quotedPath[charsWritten + 2] = L'\0';
 
-    const RunKey key{KEY_SET_VALUE};
+    const RunKey key{KEY_SET_VALUE, true};
     if (!key.ok()) return false;
 
     const DWORD byteCount = static_cast<DWORD>((wcslen(quotedPath) + 1) * sizeof(wchar_t));
@@ -65,9 +96,17 @@ bool Enable() noexcept
     return setStatus == ERROR_SUCCESS;
 }
 
-bool Disable() noexcept
+bool Disable(bool elevated)
 {
+    if (elevated)
+    {
+        return administrator::Disable();
+    }
     const RunKey key{KEY_SET_VALUE};
+    if (key.status == ERROR_FILE_NOT_FOUND || key.status == ERROR_PATH_NOT_FOUND)
+    {
+        return true;
+    }
     if (!key.ok()) return false;
 
     const LSTATUS deleteStatus = RegDeleteValueW(key.handle, kValueName);

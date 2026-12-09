@@ -57,6 +57,8 @@ enum class OperatorActionKind
     None,
     EnableStartAtSignIn,
     DisableStartAtSignIn,
+    EnableRunAsAdministrator,
+    DisableRunAsAdministrator,
     EnableTaskbarContextMenu,
     DisableTaskbarContextMenu,
     ShowTaskbarText,
@@ -76,6 +78,8 @@ enum class OperatorActionKind
     HideTaskbarRates,
     ShowTaskbarMemory,
     HideTaskbarMemory,
+    ShowTaskbarCpu,
+    HideTaskbarCpu,
     SetTaskbarDisplayLeft,
     SetTaskbarDisplayRight,
     Exit,
@@ -132,6 +136,8 @@ struct OperatorMenuToggles final
     bool taskbarRatesVisible = true;
     bool gpuAvailable = false;
     bool gpuVisible = false;
+    bool cpuVisible = false;
+    bool runAsAdministrator = false;
 };
 
 [[nodiscard]] bool CanApplyOperatorAction(OperatorActionKind action, const OperatorMenuToggles& toggles) noexcept;

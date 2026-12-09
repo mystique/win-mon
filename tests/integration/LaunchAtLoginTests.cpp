@@ -1,9 +1,21 @@
+#include "app/PrivilegeRestart.h"
 #include "platform/LaunchAtLogin.h"
+#include "settings/OperatorSettings.h"
 #include "support/IsolatedRegistry.h"
 
 namespace
 {
 constexpr auto runKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+}
+
+TEST_CASE("Administrator preference does not enable sign-in startup", "[integration][registry][sign-in]")
+{
+    test::IsolatedRegistry registry;
+    CHECK_FALSE(autostart::IsEnabled());
+    CHECK_FALSE(settings::IsRunAsAdministrator());
+    REQUIRE(privilege::SavePreference(true));
+    CHECK(settings::IsRunAsAdministrator());
+    CHECK_FALSE(autostart::IsEnabled());
 }
 
 TEST_CASE("Sign-in registration quotes the executable and preserves other entries", "[integration][registry][sign-in]")

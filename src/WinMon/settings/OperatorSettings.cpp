@@ -49,6 +49,16 @@ bool WriteFlag(const wchar_t* valueName, bool enabled) noexcept
 
 namespace settings
 {
+bool IsRunAsAdministrator() noexcept
+{
+    return ReadBool(L"RunAsAdministrator", false);
+}
+
+bool SetRunAsAdministrator(bool enabled) noexcept
+{
+    return WriteFlag(L"RunAsAdministrator", enabled);
+}
+
 winmon::OperatorMenuToggles LoadStartupToggles(bool gpuAvailable) noexcept
 {
     winmon::OperatorMenuToggles toggles{
@@ -63,11 +73,13 @@ winmon::OperatorMenuToggles LoadStartupToggles(bool gpuAvailable) noexcept
         .taskbarMemoryVisible = IsTaskbarMemoryVisible(),
         .taskbarRatesVisible = IsTaskbarRatesVisible(),
         .gpuAvailable = gpuAvailable,
-        .gpuVisible = gpuAvailable && ReadBool(L"TaskbarGpuVisible", false)};
-    if (!toggles.taskbarRatesVisible && !toggles.taskbarMemoryVisible && !toggles.gpuVisible)
+        .gpuVisible = gpuAvailable && ReadBool(L"TaskbarGpuVisible", false),
+        .cpuVisible = IsTaskbarCpuVisible()};
+    if (!toggles.taskbarRatesVisible && !toggles.taskbarMemoryVisible &&
+        !toggles.gpuVisible && !toggles.cpuVisible)
     {
         toggles.taskbarRatesVisible = true;
-        // Keep the saved GPU-only selection for the next successful probe.
+        // Keep saved content preferences for the next successful probe.
     }
     if (!winmon::HasConfiguredMenuAccess(toggles))
     {
@@ -154,6 +166,16 @@ bool IsTaskbarRatesVisible() noexcept
 bool SetTaskbarGpuVisible(bool visible) noexcept
 {
     return WriteFlag(L"TaskbarGpuVisible", visible);
+}
+
+bool IsTaskbarCpuVisible() noexcept
+{
+    return ReadBool(L"TaskbarCpuVisible", false);
+}
+
+bool SetTaskbarCpuVisible(bool visible) noexcept
+{
+    return WriteFlag(L"TaskbarCpuVisible", visible);
 }
 
 bool SetTaskbarRatesVisible(bool visible) noexcept

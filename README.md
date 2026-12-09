@@ -1,8 +1,8 @@
 # Win Mon
 
-Win Mon 1.5 在 Windows 11 任务栏上显示实时网速和内存占用。Win Mon 也支持在任务栏上显示 NVIDIA GPU 占用率和核心温度。桌面悬浮窗单独显示网络活动。
+Win Mon 1.5 在 Windows 11 任务栏上显示实时网速和内存占用。任务栏也支持显示 CPU 和 NVIDIA GPU 的占用率与温度。桌面悬浮窗单独显示网络活动。
 
-Win Mon 没有主窗口。所有设置都在右键菜单中。Win Mon 不需要管理员权限。
+Win Mon 没有主窗口。所有设置都在右键菜单中。Win Mon 默认以普通权限启动。
 
 ## 术语
 
@@ -40,7 +40,7 @@ Win Mon 没有主窗口。所有设置都在右键菜单中。Win Mon 不需要�
 | 菜单项 | 用途 |
 | --- | --- |
 | 「Show Taskbar Text」 | 显示或隐藏任务栏读数。默认显示。 |
-| 「Taskbar Display Content」 | 独立勾选「Network Speed」、「GPU」和「Memory」。默认勾选「Network Speed」和「Memory」。 |
+| 「Taskbar Display Content」 | 独立勾选「Network Speed」、「CPU」、「GPU」和「Memory」。默认勾选「Network Speed」和「Memory」。 |
 | 「Taskbar Display Position」→「Left」 | 在主任务栏左端显示任务栏读数。 |
 | 「Taskbar Display Position」→「Right」 | 在通知区域旁显示任务栏读数。默认使用此位置。 |
 | 「Enable Taskbar Context Menu」 | 开启后，用户可以右键单击任务栏读数并打开右键菜单。默认关闭。 |
@@ -49,6 +49,8 @@ Win Mon 没有主窗口。所有设置都在右键菜单中。Win Mon 不需要�
 「Taskbar Display Content」中必须至少保留一项。Win Mon 会保存勾选结果到下次启动。
 
 内存读数保留一位小数。上排显示已用物理内存的百分比。下排显示已用容量，例如「31.2GB」。
+
+「CPU」始终可在「Taskbar Display Content」中选择，默认不勾选。上排显示 Windows 性能计数器提供的总占用率，下排显示温度（°C）。温度不可用时，下排显示「--°C」。测温需要管理员权限。后台先检查 `WinMon.exe` 同目录下的 `fGetTemperature.dll`、`cpuidsdk64.dll` 和 `cpuidsdk.dll`。该目录缺件时，再检查 Windows 的 `System32`。后台只从同一目录加载齐全的一套。
 
 GPU 读数上排显示占用率，下排显示核心温度（°C）。启动时，Win Mon 通过 NVIDIA 驱动读取这两项数据。两项都可读时，菜单才列出「GPU」。「GPU」默认不勾选。有多块显卡时，Win Mon 选择首块两项都可读的 NVIDIA GPU。用户只选「GPU」且启动时读取失败，Win Mon 本次改用网速显示。
 
@@ -82,9 +84,11 @@ GPU 读数上排显示占用率，下排显示核心温度（°C）。启动时�
 
 双击悬浮窗的圆形区域，可以逐步显示或隐藏曲线图和速率数值。双击圆形以外的区域不会切换显示状态。
 
-## 自动启动与退出
+## 启动权限、登录启动与退出
 
+- 勾选「Run as administrator」并确认 UAC，Win Mon 会以管理员权限重启，并在以后双击时请求提权。取消勾选后，Win Mon 会切回普通权限。权限切换使用同一个 Windows 账户。
 - 勾选「Start at Sign-in」，可以在登录 Windows 后自动启动 Win Mon。
+- 两项都勾选时，Win Mon 使用仅针对当前用户的最高权限登录计划任务。普通权限下使用当前用户的注册表启动项。
 - 选择「Exit」，可以退出 Win Mon。
 
 显示设置和自动启动设置会保存到下次启动。监控网络的选择不保存。

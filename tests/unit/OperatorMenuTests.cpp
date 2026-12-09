@@ -23,6 +23,7 @@ TEST_CASE("Menu layout and representative action tokens match the operator contr
                                                    L"Show Floating Charts",
                                                    L"Floating Display Opacity",
                                                    L"",
+                                                   L"Run as administrator",
                                                    L"Start at Sign-in",
                                                    L"",
                                                    L"Exit"};
@@ -199,6 +200,23 @@ TEST_CASE("Taskbar memory menu toggles the current setting", "[unit][menu]")
     }
 }
 
+TEST_CASE("Administrator menu item requests the opposite of the saved launch mode", "[unit][menu]")
+{
+    WinMonCore core;
+    for (const bool elevated : {false, true})
+    {
+        auto menu = core.BeginOperatorMenu({.startAtSignInEnabled = true,
+            .runAsAdministrator = elevated});
+        REQUIRE(menu);
+        const auto& administrator = FindItem(*menu, L"Run as administrator");
+        CHECK(administrator.checked == elevated);
+        CHECK(FindItem(*menu, L"Start at Sign-in").checked);
+        CHECK(core.CompleteOperatorMenu(administrator.choiceToken).kind == (elevated
+            ? OperatorActionKind::DisableRunAsAdministrator
+            : OperatorActionKind::EnableRunAsAdministrator));
+    }
+}
+
 TEST_CASE("Memory-only selection keeps the last content item checked", "[unit][menu]")
 {
     WinMonCore core;
@@ -223,15 +241,47 @@ TEST_CASE("GPU is offered only after a successful probe and can be the only grou
             .gpuAvailable = available, .gpuVisible = available});
         REQUIRE(menu);
         const auto& content = FindItem(*menu, L"Taskbar Display Content").children;
-        REQUIRE(content.size() == (available ? 3 : 2));
+        REQUIRE(content.size() == (available ? 4 : 3));
         CHECK(content.front().label == L"Network Speed");
+        CHECK(content[1].label == L"CPU");
         CHECK(content.back().label == L"Memory");
         if (available)
         {
-            CHECK(content[1].label == L"GPU");
-            CHECK(content[1].checked);
-            CHECK_FALSE(content[1].enabled);
+            CHECK(content[2].label == L"GPU");
+            CHECK(content[2].checked);
+            CHECK_FALSE(content[2].enabled);
         }
         core.CancelOperatorMenu();
     }
+}
+
+TEST_CASE("Taskbar CPU is always selectable and can be the only group", "[unit][menu]")
+{
+    WinMonCore core;
+    OperatorMenuToggles toggles{.taskbarMemoryVisible = false};
+    const auto contentFor = [](const auto& menu) -> const auto&
+    {
+        return FindItem(*menu, L"Taskbar Display Content").children;
+    };
+
+    auto menu = core.BeginOperatorMenu(toggles);
+    REQUIRE(menu);
+    const auto& cpu = FindItem(contentFor(menu), L"CPU");
+    CHECK_FALSE(cpu.checked);
+    CHECK(cpu.enabled);
+    CHECK(core.CompleteOperatorMenu(cpu.choiceToken).kind == OperatorActionKind::ShowTaskbarCpu);
+
+    toggles.cpuVisible = true;
+    toggles.taskbarRatesVisible = false;
+    toggles.gpuAvailable = true;
+    toggles.gpuVisible = true;
+    CHECK(CanApplyOperatorAction(OperatorActionKind::HideTaskbarCpu, toggles));
+    CHECK(CanApplyOperatorAction(OperatorActionKind::HideTaskbarGpu, toggles));
+    toggles.gpuVisible = false;
+    menu = core.BeginOperatorMenu(toggles);
+    REQUIRE(menu);
+    const auto& cpuOnly = FindItem(contentFor(menu), L"CPU");
+    CHECK(cpuOnly.checked);
+    CHECK_FALSE(cpuOnly.enabled);
+    CHECK(cpuOnly.choiceToken == 0);
 }
