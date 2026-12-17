@@ -190,4 +190,4 @@ Catch2 把每个行为用例独立注册到 CTest。默认只运行单元与集�
 
 [tests.yml](../.github/workflows/tests.yml) 在拉取请求和 main 分支更新时验证 Debug 与 Release 构建。
 
-发布工作流见 [release.yml](../.github/workflows/release.yml)。该工作流读取资源文件中的版本号。之后工作流执行构建与测试，打包程序、运行库和字体许可，并发布到对应的 GitHub Release。
+发布工作流见 [release.yml](../.github/workflows/release.yml)。该工作流读取资源文件中的版本号，执行构建与测试，然后将两个 ZIP 发布到同一个 GitHub Release。完整包包含程序、运行库和字体许可文本；精简包仅包含同一次构建生成的 `WinMon.exe`，字体许可已嵌入程序资源。

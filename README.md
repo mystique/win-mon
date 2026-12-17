@@ -17,7 +17,9 @@ Win Mon 没有主窗口。所有设置都在右键菜单中。Win Mon 默认以�
 运行环境为 **Windows 11 x64**。
 
 1. 打开 [Releases 下载页](https://github.com/mystique/win-mon/releases)。
-2. 下载所选版本的 `WinMon-<version>-windows-x64.zip` 压缩包。
+2. 选择一个压缩包下载：
+   - `WinMon-<version>-windows-x64.zip`：完整包，包含 Visual C++ 和 MFC 运行库。首次安装建议选此包。
+   - `WinMon-<version>-windows-x64-exe-only.zip`：仅含 `WinMon.exe`，适用于已有所需运行库的电脑。
 3. 把压缩包全部解压到一个文件夹。
 4. 双击该文件夹中的 `WinMon.exe`。
 
@@ -133,4 +135,4 @@ Win Mon 必须保留至少一个可用的右键菜单入口。关闭某项会导
 
 任务栏嵌入思路参考了 [TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor)。
 
-本项目采用 [MIT License](LICENSE)。发行包附带 Punctum 字体的 SIL OFL 许可。
+本项目采用 [MIT License](LICENSE)。[Punctum 字体许可](licenses/Punctum-OFL.txt)嵌入在 `WinMon.exe` 的 `RCDATA/PUNCTUM_OFL` 资源中，完整包另附许可文本。
