@@ -82,13 +82,22 @@ enum class OperatorActionKind
     HideTaskbarCpu,
     SetTaskbarDisplayLeft,
     SetTaskbarDisplayRight,
+    SetTaskbarDisplayStyle,
     Exit,
+};
+
+enum class TaskbarDisplayStyle
+{
+    Standard = 0,
+    Compact = 1,
+    Condensed = 2,
 };
 
 struct OperatorAction final
 {
     OperatorActionKind kind = OperatorActionKind::None;
     int opacity = 100;
+    TaskbarDisplayStyle taskbarDisplayStyle = TaskbarDisplayStyle::Standard;
 };
 enum class OperatorSettingOutcome
 {
@@ -138,6 +147,7 @@ struct OperatorMenuToggles final
     bool gpuVisible = false;
     bool cpuVisible = false;
     bool runAsAdministrator = false;
+    TaskbarDisplayStyle taskbarDisplayStyle = TaskbarDisplayStyle::Standard;
 };
 
 [[nodiscard]] bool CanApplyOperatorAction(OperatorActionKind action, const OperatorMenuToggles& toggles) noexcept;

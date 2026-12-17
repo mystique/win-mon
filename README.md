@@ -43,6 +43,7 @@ Win Mon 没有主窗口。所有设置都在右键菜单中。Win Mon 默认以�
 | 「Taskbar Display Content」 | 独立勾选「Network Speed」、「CPU」、「GPU」和「Memory」。默认勾选「Network Speed」和「Memory」。 |
 | 「Taskbar Display Position」→「Left」 | 在主任务栏左端显示任务栏读数。 |
 | 「Taskbar Display Position」→「Right」 | 在通知区域旁显示任务栏读数。默认使用此位置。 |
+| 「Taskbar Display Style」 | 选择「Standard」（默认圆点）、「Compact」（窄椭圆）或「Condensed」（竖向矩形）。切换后立即调整任务栏读数宽度并保存选择，悬浮窗不受影响。 |
 | 「Enable Taskbar Context Menu」 | 开启后，用户可以右键单击任务栏读数并打开右键菜单。默认关闭。 |
 | 「Show Tray Icon」 | 显示或隐藏托盘图标。默认显示。 |
 

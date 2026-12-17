@@ -2,6 +2,7 @@
 // Copyright (c) 2026 mk2.app
 
 #pragma once
+#include "WinMonCore.h"
 #include <afxwin.h>
 #include "platform/CpuReader.h"
 #include "platform/NvidiaGpuReader.h"
@@ -24,19 +25,14 @@ public:
     [[nodiscard]] static bool IsPrimaryBottomTaskbarAvailable() noexcept;
     [[nodiscard]] static SIZE SizeForDpi(
         UINT dpi, bool memoryVisible = false, int amountChars = 3, bool ratesVisible = true,
-        bool gpuVisible = false, bool cpuVisible = false) noexcept
-    {
-        // Reserve used-memory digits independently of the current reading.
-        const int groups = ratesVisible + memoryVisible + gpuVisible + cpuVisible;
-        const int width = (ratesVisible ? 94 : 0) + (memoryVisible ? 88 + 10 * (amountChars - 3) : 0)
-            + (gpuVisible ? GpuWidth : 0) + (cpuVisible ? CpuWidth : 0)
-            + (groups > 1 ? (groups - 1) * GroupGap : 0);
-        return {MulDiv(width, dpi, 96), MulDiv(36, dpi, 96)};
-    }
+        bool gpuVisible = false, bool cpuVisible = false,
+        winmon::TaskbarDisplayStyle style = winmon::TaskbarDisplayStyle::Standard) noexcept;
     [[nodiscard]] bool RenderToDc(HDC dc, SIZE size, bool lightTheme, bool hitTestableBackground = false) noexcept;
     void SetRates(const std::wstring& uploadText, const std::wstring& downloadText) noexcept;
     [[nodiscard]] bool SetTaskbarDisplayOnLeft(bool left) noexcept;
     [[nodiscard]] bool IsTaskbarDisplayOnLeft() const noexcept { return taskbarDisplayOnLeft_; }
+    [[nodiscard]] bool SetTaskbarDisplayStyle(winmon::TaskbarDisplayStyle style) noexcept;
+    [[nodiscard]] winmon::TaskbarDisplayStyle GetTaskbarDisplayStyle() const noexcept { return taskbarDisplayStyle_; }
     [[nodiscard]] bool IsTaskbarSpaceFree(HWND taskbar, RECT screenCandidate) noexcept;
     [[nodiscard]] bool IsDisplayVisible() const noexcept { return visible_; }
     static constexpr int GpuWidth = 74;
@@ -55,6 +51,7 @@ public:
     [[nodiscard]] bool IsContextMenuEnabled() const noexcept { return contextMenuEnabled_; }
 
 private:
+    [[nodiscard]] bool RefreshLayout() noexcept;
     void ReleaseSurface() noexcept;
     [[nodiscard]] static HWND FindPrimaryBottomTaskbar() noexcept;
     [[nodiscard]] static HWND FindNotificationArea(HWND taskbar) noexcept;
@@ -98,5 +95,6 @@ private:
     UINT contextMenuMessage_ = 0;
     bool contextMenuEnabled_ = false;
     bool taskbarDisplayOnLeft_ = false;
+    winmon::TaskbarDisplayStyle taskbarDisplayStyle_ = winmon::TaskbarDisplayStyle::Standard;
     bool visible_ = false;
 };

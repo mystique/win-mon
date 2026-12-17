@@ -27,6 +27,20 @@ const BooleanSetting flags[]{
     {L"TaskbarDisplayPosition", false, settings::IsTaskbarDisplayOnLeft, settings::SetTaskbarDisplayOnLeft}};
 } // namespace
 
+TEST_CASE("Taskbar display style survives startup and ignores invalid values", "[integration][registry]")
+{
+    using winmon::TaskbarDisplayStyle;
+    test::IsolatedRegistry registry;
+    REQUIRE(settings::GetTaskbarDisplayStyle() == TaskbarDisplayStyle::Standard);
+    for (auto style : {TaskbarDisplayStyle::Compact, TaskbarDisplayStyle::Condensed, TaskbarDisplayStyle::Standard})
+    {
+        REQUIRE(settings::SetTaskbarDisplayStyle(style));
+        CHECK(settings::LoadStartupToggles().taskbarDisplayStyle == style);
+    }
+    test::WriteDword(L"TaskbarDisplayStyle", 3);
+    CHECK(settings::GetTaskbarDisplayStyle() == TaskbarDisplayStyle::Standard);
+}
+
 TEST_CASE("Boolean settings persist and reject invalid registry data", "[integration][registry]")
 {
     const auto index = GENERATE(0, 1, 2, 3, 4, 5, 6, 7, 8);

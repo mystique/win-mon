@@ -55,6 +55,29 @@ void CheckPlacementAndInput(RateStrip& strip, HWND taskbar, MenuReceiver& receiv
     strip.SetContextMenuEnabled(true);
 }
 
+TEST_CASE("Taskbar style changes keep the notification edge fixed", "[acceptance][taskbar]")
+{
+    using winmon::TaskbarDisplayStyle;
+    RateStrip strip;
+    REQUIRE(strip.Embed(true));
+    if (!strip.IsDisplayVisible())
+        SKIP("Notification area unavailable on this desktop");
+
+    const HWND window = strip.GetSafeHwnd();
+    const RECT initial = test::WindowBounds(window);
+    const UINT dpi = GetDpiForWindow(window);
+    for (auto style : {TaskbarDisplayStyle::Compact, TaskbarDisplayStyle::Condensed, TaskbarDisplayStyle::Standard})
+    {
+        REQUIRE(strip.SetTaskbarDisplayStyle(style));
+        REQUIRE(strip.IsDisplayVisible());
+        const RECT bounds = test::WindowBounds(window);
+        CHECK(bounds.right == initial.right);
+        CHECK(bounds.top == initial.top);
+        CHECK(bounds.bottom == initial.bottom);
+        CHECK(bounds.right - bounds.left == RateStrip::SizeForDpi(dpi, false, 3, true, false, false, style).cx);
+    }
+}
+
 TEST_CASE("Visible Left handles real input and occupied regions", "[acceptance][taskbar]")
 {
     RateStrip strip;

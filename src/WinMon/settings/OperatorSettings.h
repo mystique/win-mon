@@ -31,6 +31,8 @@ bool SetTaskbarRatesVisible(bool visible) noexcept;
 bool SetTaskbarMemoryVisible(bool visible) noexcept;
 [[nodiscard]] bool IsTaskbarDisplayOnLeft() noexcept;
 bool SetTaskbarDisplayOnLeft(bool left) noexcept;
+[[nodiscard]] winmon::TaskbarDisplayStyle GetTaskbarDisplayStyle() noexcept;
+bool SetTaskbarDisplayStyle(winmon::TaskbarDisplayStyle style) noexcept;
 // Returns true if the Rate Strip is allowed to answer right-click with the
 // Operator Menu. Defaults to false when the value is absent or unreadable.
 [[nodiscard]] bool IsTaskbarContextMenuEnabled() noexcept;

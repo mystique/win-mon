@@ -5,6 +5,52 @@
 #include <cmath>
 #include <vector>
 
+TEST_CASE("Taskbar styles narrow the readings without clipping either row", "[integration][rendering]")
+{
+    using winmon::TaskbarDisplayStyle;
+    RateStrip strip;
+    strip.SetContentVisible(true, true, true, true);
+    strip.SetRates(L"999.9 G/s", L"888.8 M/s");
+    strip.SetCpuSample(CpuSample{100, 102});
+    strip.SetGpuSample(GpuSample{100, 102});
+    MEMORYSTATUSEX memory{};
+    memory.ullTotalPhys = 512ull << 30;
+    strip.SetMemorySample(memory);
+    const int widths[]{354, 303, 253};
+    for (auto style : {TaskbarDisplayStyle::Compact, TaskbarDisplayStyle::Condensed, TaskbarDisplayStyle::Standard})
+    {
+        REQUIRE(strip.SetTaskbarDisplayStyle(style));
+        for (UINT dpi : {96u, 120u, 144u, 192u})
+        {
+            const SIZE size = RateStrip::SizeForDpi(dpi, true, 3, true, true, true, style);
+            REQUIRE(size.cx == MulDiv(widths[static_cast<int>(style)], dpi, 96));
+            REQUIRE(size.cy == MulDiv(36, dpi, 96));
+            test::DibSurface surface(size);
+            for (bool left : {false, true})
+            {
+                REQUIRE(strip.SetTaskbarDisplayOnLeft(left));
+                for (bool light : {false, true})
+                {
+                    CAPTURE(style, dpi, left, light);
+                    REQUIRE(strip.RenderToDc(surface.dc, size, light));
+                    for (int half : {0, 1})
+                    {
+                        const auto* first = surface.pixels + half * (size.cy / 2) * size.cx;
+                        const auto* last = first + (size.cy / 2) * size.cx;
+                        CHECK(std::count_if(first, last, [](DWORD p) { return (p >> 24) != 0; }) >
+                            (last - first) / 10);
+                    }
+                    for (int y = 0; y < size.cy; ++y)
+                    {
+                        const auto* row = surface.pixels + y * size.cx;
+                        REQUIRE((row[0] == 0 && row[size.cx - 1] == 0));
+                    }
+                }
+            }
+        }
+    }
+}
+
 TEST_CASE("Taskbar lamps retain palette spacing and alpha at every DPI", "[integration][rendering]")
 {
     RateStrip strip;

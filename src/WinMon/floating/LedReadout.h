@@ -27,9 +27,37 @@ inline bool Cells(const std::wstring& text, wchar_t arrow, std::array<wchar_t, 9
     return true;
 }
 
+struct LampStyle final
+{
+    float width = 1;
+    bool rectangular = false;
+
+    // Reserve the wider dark-theme pitch so a theme change never moves the groups.
+    float Advance() const noexcept { return 1 - 0.8f * (1 - width); }
+
+    float ColumnPitch(float pitch, float radius) const noexcept
+    {
+        return pitch - 2 * radius * (1 - width);
+    }
+
+    void DrawLamp(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush,
+        D2D1_POINT_2F point, float radius) const noexcept
+    {
+        const float halfWidth = radius * width;
+        if (rectangular)
+        {
+            target->FillRectangle(D2D1::RectF(point.x - halfWidth, point.y - radius,
+                point.x + halfWidth, point.y + radius), brush);
+            return;
+        }
+        target->FillEllipse(D2D1::Ellipse(point, halfWidth, radius), brush);
+    }
+};
+
 inline void Draw(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush,
     const std::array<wchar_t, 9>& characters, const std::array<wchar_t, 9>& previous,
-    float x, float baseline, UINT32 rgb, float opacity = 1, float progress = 1, bool lightTheme = false, bool arrowOnRight = false, bool litOnly = false)
+    float x, float baseline, UINT32 rgb, float opacity = 1, float progress = 1, bool lightTheme = false, bool arrowOnRight = false, bool litOnly = false,
+    LampStyle style = {})
 {
     for (size_t cell = 0; cell < characters.size(); ++cell)
     {
@@ -37,6 +65,9 @@ inline void Draw(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush,
         if (litOnly && arrowOnRight && source == 0) x += 4;
         if (litOnly && !arrowOnRight && source == 1) x += 3.2f;
         const float pitch = source < 6 ? 1.05f : 0.8f;
+        const LampStyle lamps = source == 0 ? LampStyle{} : style;
+        const float radius = pitch * (litOnly ? (lightTheme ? 0.46f : 0.4f) : 0.36f);
+        const float columnPitch = lamps.ColumnPitch(pitch, radius);
         const bool changing = characters[source] != previous[source];
         const auto* glyph = punctum::Find(changing && progress < 0.5f ? previous[source] : characters[source]);
         const float lamp = changing ? std::abs(2 * progress - 1) : 1;
@@ -60,11 +91,11 @@ inline void Draw(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush,
                         : source < 6 ? (lightTheme ? (rgb == 0x61e5b7 ? 0x003923 : 0x003452) : digitColor)
                         : (lightTheme ? 0x18212a : 0x9aa5af), opacity * lamp);
                 brush->SetColor(color);
-                const float radius = pitch * (litOnly ? (lightTheme ? 0.46f : 0.4f) : 0.36f);
-                target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x + column * pitch, baseline - (6 - row) * pitch),
-                    radius, radius), brush);
+                const auto point = D2D1::Point2F(x + column * columnPitch, baseline - (6 - row) * pitch);
+                lamps.DrawLamp(target, brush, point, radius);
             }
-        x += (columns - 1) * pitch + ((source == 0 || source == 5) ? 2 * 1.05f : 1.5f * pitch);
+        const float spacing = (source == 0 || source == 5) ? 2 * 1.05f : 1.5f * pitch;
+        x += ((columns - 1) * pitch + spacing) * lamps.Advance();
     }
 }
 }

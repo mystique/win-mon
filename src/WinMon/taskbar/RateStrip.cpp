@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 #include <initializer_list>
 #include <cwchar>
@@ -16,6 +17,28 @@ namespace
 {
 constexpr wchar_t kTaskbarClassName[] = L"Shell_TrayWnd";
 constexpr wchar_t kNotificationAreaClassName[] = L"TrayNotifyWnd";
+constexpr int kRatesWidth = 94;
+
+led::LampStyle TextLamps(winmon::TaskbarDisplayStyle style) noexcept
+{
+    if (style == winmon::TaskbarDisplayStyle::Compact) return {0.75f};
+    if (style == winmon::TaskbarDisplayStyle::Condensed) return {0.5f, true};
+    return {};
+}
+
+int GroupWidth(int width, led::LampStyle lamps) noexcept
+{
+    // Keep the icon and its margins at their original width.
+    constexpr int fixedWidth = 20;
+    return fixedWidth + static_cast<int>(std::lround((width - fixedWidth) * lamps.Advance()));
+}
+
+int MemoryWidth(int amountChars, led::LampStyle lamps) noexcept
+{
+    // Reserve used-memory digits independently of the current reading.
+    return GroupWidth(88 + 10 * (amountChars - 3), lamps);
+}
+
 struct NotificationAreaSearch
 {
     HWND notificationArea = nullptr;
@@ -205,6 +228,18 @@ bool RateStrip::SetTaskbarDisplayOnLeft(bool left) noexcept
 {
     if (taskbarDisplayOnLeft_ == left) return true;
     taskbarDisplayOnLeft_ = left;
+    return RefreshLayout();
+}
+
+bool RateStrip::SetTaskbarDisplayStyle(winmon::TaskbarDisplayStyle style) noexcept
+{
+    if (taskbarDisplayStyle_ == style) return true;
+    taskbarDisplayStyle_ = style;
+    return RefreshLayout();
+}
+
+bool RateStrip::RefreshLayout() noexcept
+{
     if (GetSafeHwnd() == nullptr) return true;
     const HWND taskbar = FindPrimaryBottomTaskbar();
     if (taskbar == nullptr || taskbar_ != taskbar)
@@ -440,11 +475,24 @@ HWND RateStrip::FindNotificationArea(HWND taskbar) noexcept
     return search.notificationArea;
 }
 
+SIZE RateStrip::SizeForDpi(UINT dpi, bool memoryVisible, int amountChars, bool ratesVisible,
+    bool gpuVisible, bool cpuVisible, winmon::TaskbarDisplayStyle style) noexcept
+{
+    const auto lamps = TextLamps(style);
+    const int groups = ratesVisible + memoryVisible + gpuVisible + cpuVisible;
+    const int width = (ratesVisible ? GroupWidth(kRatesWidth, lamps) : 0)
+        + (memoryVisible ? MemoryWidth(amountChars, lamps) : 0)
+        + (gpuVisible ? GroupWidth(GpuWidth, lamps) : 0)
+        + (cpuVisible ? GroupWidth(CpuWidth, lamps) : 0)
+        + (groups > 1 ? (groups - 1) * GroupGap : 0);
+    return {MulDiv(width, dpi, 96), MulDiv(36, dpi, 96)};
+}
+
 CSize RateStrip::MeasureSize(HWND taskbar)
 {
     const SIZE size = SizeForDpi(
         GetDpiForWindow(taskbar), memoryVisible_, memoryAmountChars_, ratesVisible_,
-        gpuVisible_, cpuVisible_);
+        gpuVisible_, cpuVisible_, taskbarDisplayStyle_);
     return {size.cx, size.cy};
 }
 
@@ -524,19 +572,23 @@ bool RateStrip::RenderToDc(HDC dc, SIZE size, bool lightTheme, bool hitTestableB
     if (FAILED(d2dTarget_->BindDC(dc, &bounds))) return false;
     d2dTarget_->BeginDraw();
     d2dTarget_->Clear(D2D1::ColorF(0, hitTestableBackground ? (1.0f / 255.0f) : 0.0f));
+    const auto lamps = TextLamps(taskbarDisplayStyle_);
     const auto sizeAt96Dpi = SizeForDpi(
-        96, memoryVisible_, memoryAmountChars_, ratesVisible_, gpuVisible_, cpuVisible_);
-    const float stripWidth = sizeAt96Dpi.cx * (55.0f / 94);
+        96, memoryVisible_, memoryAmountChars_, ratesVisible_, gpuVisible_, cpuVisible_, taskbarDisplayStyle_);
+    constexpr float scale = 55.0f / kRatesWidth;
+    const float stripWidth = sizeAt96Dpi.cx * scale;
     d2dTarget_->SetTransform(D2D1::Matrix3x2F::Scale(size.cx / stripWidth, size.cy / 22.0f));
     if (ratesVisible_)
     {
-        led::Draw(d2dTarget_.Get(), d2dBrush_.Get(), up, up, 2, 8, 0x61e5b7, 1, 1, lightTheme, !taskbarDisplayOnLeft_, true);
-        led::Draw(d2dTarget_.Get(), d2dBrush_.Get(), down, down, 2, 19, 0x32bdeb, 1, 1, lightTheme, !taskbarDisplayOnLeft_, true);
+        led::Draw(d2dTarget_.Get(), d2dBrush_.Get(), up, up, 2, 8, 0x61e5b7, 1, 1,
+            lightTheme, !taskbarDisplayOnLeft_, true, lamps);
+        led::Draw(d2dTarget_.Get(), d2dBrush_.Get(), down, down, 2, 19, 0x32bdeb, 1, 1,
+            lightTheme, !taskbarDisplayOnLeft_, true, lamps);
     }
     if (cpuVisible_ || gpuVisible_ || memoryVisible_)
     {
-        constexpr float gap = GroupGap * (55.0f / 94);
-        float groupEnd = ratesVisible_ ? 55.0f : 0.0f;
+        constexpr float gap = GroupGap * scale;
+        float groupEnd = ratesVisible_ ? GroupWidth(kRatesWidth, lamps) * scale : 0.0f;
         float groupStart = 0;
         const auto beginGroup = [&](float width)
         {
@@ -553,18 +605,19 @@ bool RateStrip::RenderToDc(HDC dc, SIZE size, bool lightTheme, bool hitTestableB
         constexpr punctum::Glyph loadIcon{0, {0, 31, 17, 27, 17, 31, 21}};
         constexpr punctum::Glyph capacityIcon{0, {0, 31, 17, 31, 0, 17, 31}};
         const auto drawGlyph = [&](const punctum::Glyph& glyph, float x, float baseline,
-                                   float pitch)
+                                   float pitch, led::LampStyle style)
         {
             const float radius = pitch * (lightTheme ? 0.46f : 0.4f);
+            const float columnPitch = style.ColumnPitch(pitch, radius);
             for (int row = 0; row < 7; ++row)
             {
                 for (int col = 0; col < 5; ++col)
                 {
                     if (glyph.rows[row] & (1 << col))
                     {
-                        const auto point = D2D1::Point2F(x + col * pitch,
+                        const auto point = D2D1::Point2F(x + col * columnPitch,
                             baseline - (6 - row) * pitch);
-                        d2dTarget_->FillEllipse(D2D1::Ellipse(point, radius, radius), d2dBrush_.Get());
+                        style.DrawLamp(d2dTarget_.Get(), d2dBrush_.Get(), point, radius);
                     }
                 }
             }
@@ -574,19 +627,20 @@ bool RateStrip::RenderToDc(HDC dc, SIZE size, bool lightTheme, bool hitTestableB
         {
             const float iconX = taskbarDisplayOnLeft_ ? groupStart + 4 : groupEnd - 6;
             d2dBrush_->SetColor(D2D1::ColorF(iconColor));
-            drawGlyph(icon, iconX, baseline, 1.05f);
+            drawGlyph(icon, iconX, baseline, 1.05f, {});
 
             const size_t suffix = text.find_first_of(L"%GT\u00b0");
             const auto isUnit = [&](size_t i)
             {
                 return i >= suffix;
             };
-            constexpr float unitWidth = 5.5f * 0.8f;
+            const float advance = lamps.Advance();
+            const float unitWidth = 5.5f * 0.8f * advance;
             const auto cellWidth = [&](size_t i)
             {
                 if (isUnit(i)) return unitWidth;
-                if (text[i] == L'.') return 3.5f * 1.05f;
-                return (i + 1 == suffix ? 6.0f : 5.5f) * 1.05f;
+                if (text[i] == L'.') return 3.5f * 1.05f * advance;
+                return (i + 1 == suffix ? 6.0f : 5.5f) * 1.05f * advance;
             };
             const float fieldEnd = groupEnd - (taskbarDisplayOnLeft_ ? 1.5f : 10.5f);
             float x = fieldEnd - 2 * unitWidth;
@@ -600,7 +654,7 @@ bool RateStrip::RenderToDc(HDC dc, SIZE size, bool lightTheme, bool hitTestableB
                 if (const auto* glyph = punctum::Find(text[i]))
                 {
                     d2dBrush_->SetColor(D2D1::ColorF(isUnit(i) ? (lightTheme ? 0x18212a : 0x9aa5af) : color));
-                    drawGlyph(*glyph, text[i] == L'.' ? x - pitch : x, baseline, pitch);
+                    drawGlyph(*glyph, text[i] == L'.' ? x - pitch * advance : x, baseline, pitch, lamps);
                 }
                 x += cellWidth(i);
             }
@@ -609,7 +663,7 @@ bool RateStrip::RenderToDc(HDC dc, SIZE size, bool lightTheme, bool hitTestableB
         if (cpuVisible_)
         {
             constexpr punctum::Glyph processor{0, {21, 31, 17, 21, 17, 31, 21}};
-            beginGroup(CpuWidth * (55.0f / 94));
+            beginGroup(GroupWidth(CpuWidth, lamps) * scale);
             drawRow(cpuLoad_, processor, 8, lightTheme ? 0x003923 : 0x9affd4,
                 lightTheme ? 0x003923 : 0x61e5b7);
             drawRow(cpuTemperature_, thermometer, 19, lightTheme ? 0x003452 : 0x80e4ff,
@@ -618,13 +672,13 @@ bool RateStrip::RenderToDc(HDC dc, SIZE size, bool lightTheme, bool hitTestableB
         if (gpuVisible_)
         {
             constexpr punctum::Glyph chip{0, {10, 31, 17, 27, 17, 31, 10}};
-            beginGroup(GpuWidth * (55.0f / 94));
+            beginGroup(GroupWidth(GpuWidth, lamps) * scale);
             drawRow(gpuLoad_, chip, 8, lightTheme ? 0x003923 : 0x9affd4, lightTheme ? 0x003923 : 0x61e5b7);
             drawRow(gpuTemperature_, thermometer, 19, lightTheme ? 0x003452 : 0x80e4ff, lightTheme ? 0x003452 : 0x32bdeb);
         }
         if (memoryVisible_)
         {
-            beginGroup(SizeForDpi(96, true, memoryAmountChars_, false).cx * (55.0f / 94));
+            beginGroup(MemoryWidth(memoryAmountChars_, lamps) * scale);
             drawRow(memoryLoad_, loadIcon, 8, lightTheme ? 0x003923 : 0x9affd4, lightTheme ? 0x003923 : 0x61e5b7);
             drawRow(memorySize_, capacityIcon, 19, lightTheme ? 0x003452 : 0x80e4ff, lightTheme ? 0x003452 : 0x32bdeb);
         }

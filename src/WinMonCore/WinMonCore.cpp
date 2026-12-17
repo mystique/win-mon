@@ -324,6 +324,22 @@ std::vector<OperatorMenuItem> WinMonCore::BuildOperatorMenu(
         }
         menu.push_back(std::move(taskbarDisplayPosition));
 
+        OperatorMenuItem taskbarDisplayStyle;
+        taskbarDisplayStyle.label = L"Taskbar Display Style";
+        const auto addStyle = [&](TaskbarDisplayStyle style, const wchar_t* label)
+        {
+            OperatorMenuItem item;
+            item.label = label;
+            item.checked = toggles.taskbarDisplayStyle == style;
+            item.radio = true;
+            AddChoice(item, {{.kind = OperatorActionKind::SetTaskbarDisplayStyle, .taskbarDisplayStyle = style}});
+            taskbarDisplayStyle.children.push_back(std::move(item));
+        };
+        addStyle(TaskbarDisplayStyle::Standard, L"Standard");
+        addStyle(TaskbarDisplayStyle::Compact, L"Compact");
+        addStyle(TaskbarDisplayStyle::Condensed, L"Condensed");
+        menu.push_back(std::move(taskbarDisplayStyle));
+
         OperatorMenuItem taskbarContextMenu;
         taskbarContextMenu.label = L"Enable Taskbar Context Menu";
         taskbarContextMenu.checked = toggles.taskbarContextMenuEnabled;

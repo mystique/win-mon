@@ -3,6 +3,30 @@
 using namespace winmon;
 using namespace test;
 
+TEST_CASE("Taskbar display styles are mutually exclusive", "[unit][menu]")
+{
+    WinMonCore core;
+    const wchar_t* labels[]{L"Standard", L"Compact", L"Condensed"};
+    OperatorMenuToggles toggles;
+    for (int i : {1, 2, 0})
+    {
+        auto menu = core.BeginOperatorMenu(toggles);
+        REQUIRE(menu.has_value());
+        const auto& styles = FindItem(*menu, L"Taskbar Display Style").children;
+        REQUIRE(styles.size() == 3);
+        for (int j = 0; j < 3; ++j)
+        {
+            REQUIRE(styles[j].label == labels[j]);
+            REQUIRE(styles[j].radio);
+            REQUIRE(styles[j].checked == (static_cast<int>(toggles.taskbarDisplayStyle) == j));
+        }
+        const auto action = core.CompleteOperatorMenu(styles[i].choiceToken);
+        REQUIRE(action.kind == OperatorActionKind::SetTaskbarDisplayStyle);
+        REQUIRE(action.taskbarDisplayStyle == static_cast<TaskbarDisplayStyle>(i));
+        toggles.taskbarDisplayStyle = action.taskbarDisplayStyle;
+    }
+}
+
 TEST_CASE("Menu layout and representative action tokens match the operator contract", "[unit][menu]")
 {
     WinMonCore core;
@@ -14,6 +38,7 @@ TEST_CASE("Menu layout and representative action tokens match the operator contr
                                                    L"Show Taskbar Text",
                                                    L"Taskbar Display Content",
                                                    L"Taskbar Display Position",
+                                                   L"Taskbar Display Style",
                                                    L"Enable Taskbar Context Menu",
                                                    L"",
                                                    L"Show Tray Icon",
@@ -116,6 +141,7 @@ TEST_CASE("Menu visibility and execution guards protect the last available entry
         const auto present = [&](const wchar_t* label) {
             return std::any_of(menu->begin(), menu->end(), [&](const auto& item) { return item.label == label; });
         };
+        REQUIRE(present(L"Taskbar Display Style") == text);
         REQUIRE((present(L"Taskbar Display Position") == text && present(L"Enable Taskbar Context Menu") == text));
         for (const auto* label : {L"Show Floating Text", L"Show Floating Charts", L"Floating Display Opacity"})
             REQUIRE(present(label) == floating);

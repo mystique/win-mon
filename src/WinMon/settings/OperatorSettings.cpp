@@ -13,6 +13,7 @@ constexpr wchar_t kTaskbarContextMenuValue[] = L"TaskbarContextMenuEnabled";
 constexpr wchar_t kFloatingDisplayValue[] = L"FloatingDisplayVisible";
 constexpr wchar_t kFloatingDisplayPositionValue[] = L"FloatingDisplayPosition";
 constexpr wchar_t kTaskbarDisplayPositionValue[] = L"TaskbarDisplayPosition";
+constexpr wchar_t kTaskbarDisplayStyleValue[] = L"TaskbarDisplayStyle";
 bool ReadBool(const wchar_t* valueName, bool defaultValue) noexcept
 {
     DWORD value = defaultValue ? 1u : 0u;
@@ -74,7 +75,8 @@ winmon::OperatorMenuToggles LoadStartupToggles(bool gpuAvailable) noexcept
         .taskbarRatesVisible = IsTaskbarRatesVisible(),
         .gpuAvailable = gpuAvailable,
         .gpuVisible = gpuAvailable && ReadBool(L"TaskbarGpuVisible", false),
-        .cpuVisible = IsTaskbarCpuVisible()};
+        .cpuVisible = IsTaskbarCpuVisible(),
+        .taskbarDisplayStyle = GetTaskbarDisplayStyle()};
     if (!toggles.taskbarRatesVisible && !toggles.taskbarMemoryVisible &&
         !toggles.gpuVisible && !toggles.cpuVisible)
     {
@@ -201,6 +203,26 @@ bool IsTaskbarDisplayOnLeft() noexcept
 bool SetTaskbarDisplayOnLeft(bool left) noexcept
 {
     return WriteFlag(kTaskbarDisplayPositionValue, left);
+}
+
+winmon::TaskbarDisplayStyle GetTaskbarDisplayStyle() noexcept
+{
+    DWORD value = 0, size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, kProductKey, kTaskbarDisplayStyleValue, RRF_RT_REG_DWORD,
+            nullptr, &value, &size) != ERROR_SUCCESS || size != sizeof(value) ||
+        value > static_cast<DWORD>(winmon::TaskbarDisplayStyle::Condensed))
+    {
+        return winmon::TaskbarDisplayStyle::Standard;
+    }
+    return static_cast<winmon::TaskbarDisplayStyle>(value);
+}
+
+bool SetTaskbarDisplayStyle(winmon::TaskbarDisplayStyle style) noexcept
+{
+    const DWORD value = static_cast<DWORD>(style);
+    if (value > static_cast<DWORD>(winmon::TaskbarDisplayStyle::Condensed)) return false;
+    return RegSetKeyValueW(HKEY_CURRENT_USER, kProductKey, kTaskbarDisplayStyleValue,
+        REG_DWORD, &value, sizeof(value)) == ERROR_SUCCESS;
 }
 
 bool IsTaskbarContextMenuEnabled() noexcept

@@ -123,6 +123,7 @@ bool TrayMessageWindow::Initialize()
         startup.cpuVisible);
     rateStrip_.SetContextMenuOwner(GetSafeHwnd(), kDisplayContextMenuMessage);
     rateStrip_.SetContextMenuEnabled(startup.taskbarContextMenuEnabled);
+    static_cast<void>(rateStrip_.SetTaskbarDisplayStyle(startup.taskbarDisplayStyle));
     static_cast<void>(rateStrip_.SetTaskbarDisplayOnLeft(startup.taskbarDisplayOnLeft));
     static_cast<void>(floatingRateDisplay_.SetTextVisible(startup.floatingTextVisible));
     static_cast<void>(floatingRateDisplay_.SetChartVisible(startup.floatingChartsVisible));
@@ -430,7 +431,8 @@ winmon::OperatorMenuToggles TrayMessageWindow::MenuToggles() const
         .gpuAvailable = gpuReader_.Available(),
         .gpuVisible = rateStrip_.IsGpuVisible(),
         .cpuVisible = rateStrip_.IsCpuVisible(),
-        .runAsAdministrator = administrator};
+        .runAsAdministrator = administrator,
+        .taskbarDisplayStyle = rateStrip_.GetTaskbarDisplayStyle()};
 }
 
 void TrayMessageWindow::MaintainMenuAccess()
@@ -660,6 +662,28 @@ void TrayMessageWindow::ExecuteOperatorAction(winmon::OperatorAction action)
         if (outcome != winmon::OperatorSettingOutcome::Applied)
         {
             MessageBoxW(L"Win Mon could not change the speed text position.", L"Win Mon", MB_OK | MB_ICONERROR);
+        }
+        break;
+    }
+    case winmon::OperatorActionKind::SetTaskbarDisplayStyle:
+    {
+        const auto previous = rateStrip_.GetTaskbarDisplayStyle();
+        const auto style = action.taskbarDisplayStyle;
+        if (previous == style) break;
+        const auto outcome = winmon::OperatorSettingTransaction::Commit(
+            [&] { return rateStrip_.SetTaskbarDisplayStyle(style); },
+            [&] { return settings::SetTaskbarDisplayStyle(style); },
+            [&] { return rateStrip_.SetTaskbarDisplayStyle(previous); });
+        if (outcome == winmon::OperatorSettingOutcome::RecoveryRequired)
+        {
+            rateStrip_.Shutdown();
+            static_cast<void>(rateStrip_.SetTaskbarDisplayStyle(settings::GetTaskbarDisplayStyle()));
+            shellLifecycle_.OnEnvironmentChanged();
+        }
+        MaintainMenuAccess();
+        if (outcome != winmon::OperatorSettingOutcome::Applied)
+        {
+            MessageBoxW(L"Win Mon could not change the taskbar display style.", L"Win Mon", MB_OK | MB_ICONERROR);
         }
         break;
     }
