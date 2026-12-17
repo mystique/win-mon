@@ -81,7 +81,7 @@ After Explorer/taskbar recreation, Win Mon re-creates the Rate Strip and Tray Ic
 _Avoid_: restart app, relaunch
 
 **Taskbar Display Content**:
-Choose one or more of Network Speed, CPU, GPU and Memory for the Rate Strip. Network Speed and Memory default on. CPU defaults off and is always selectable. Its temperature probe runs in the background after the tray starts. Unavailable temperature is shown as `--°C` while native CPU usage is sampled independently. GPU defaults off and appears after a successful probe. If no saved group is available, show Network Speed for the session.
+Choose one or more of Network Speed, CPU, GPU and Memory for the Rate Strip. Network Speed and Memory default on. CPU defaults off and is always selectable. Its temperature probe runs in the background after the tray starts. The last valid temperature remains visible for up to three seconds. Before the first reading or after expiry the strip shows `--°C`. Five seconds of consecutive failed reads trigger SDK reinitialization on the next sample. Native CPU usage is sampled independently. GPU defaults off and appears after a successful probe. If no saved group is available, show Network Speed for the session.
 
 **Taskbar Display Position**:
 The operator's persisted choice of the primary bottom taskbar's left-side or notification-side location for the Rate Strip, with Right as the default. Direction arrows sit on the outer side of the reading; stable numeric and unit columns keep rate changes from moving the unit or arrow anchors. Left temporarily hides when its region is occupied or the Windows shell geometry cannot be verified, retaining the selection and retrying each Rate Sample.

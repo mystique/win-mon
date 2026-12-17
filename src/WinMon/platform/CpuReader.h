@@ -3,6 +3,7 @@
 
 #include <windows.h>
 #include <pdh.h>
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <optional>
@@ -12,6 +13,43 @@ struct CpuSample
 {
     std::optional<unsigned> load;
     std::optional<int> celsius;
+};
+
+class CpuTemperatureState final
+{
+public:
+    using Clock = std::chrono::steady_clock;
+
+    void Record(std::optional<int> celsius, Clock::time_point now) noexcept
+    {
+        if (celsius)
+        {
+            celsius_ = celsius;
+            lastReading_ = now;
+            firstFailure_.reset();
+        }
+        else if (!firstFailure_)
+        {
+            firstFailure_ = now;
+        }
+    }
+
+    std::optional<int> Current(Clock::time_point now) const noexcept
+    {
+        // Expire on the message thread even if the SDK is still sampling.
+        if (!celsius_ || now - lastReading_ > std::chrono::seconds(3)) return {};
+        return celsius_;
+    }
+
+    bool ShouldRestart(Clock::time_point now) const noexcept
+    {
+        return firstFailure_ && now - *firstFailure_ >= std::chrono::seconds(5);
+    }
+
+private:
+    std::optional<int> celsius_;
+    Clock::time_point lastReading_{};
+    std::optional<Clock::time_point> firstFailure_;
 };
 
 class CpuReader final
@@ -38,7 +76,7 @@ private:
     std::thread worker_;
     std::mutex mutex_;
     std::condition_variable readyToRead_;
-    std::optional<int> celsius_;
+    CpuTemperatureState temperature_;
     bool stopRequested_ = false;
     bool readRequested_ = false;
 

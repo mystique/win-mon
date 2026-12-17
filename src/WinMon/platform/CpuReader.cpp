@@ -92,7 +92,7 @@ void CpuReader::Stop() noexcept
     }
     readyToRead_.notify_one();
     worker_.join();
-    celsius_.reset();
+    temperature_ = {};
     stopRequested_ = false;
     readRequested_ = false;
 }
@@ -106,12 +106,12 @@ CpuSample CpuReader::Read()
         readRequested_ = true;
         readyToRead_.notify_one();
     }
-    return {load, celsius_};
+    return {load, temperature_.Current(CpuTemperatureState::Clock::now())};
 }
 
 void CpuReader::Run()
 {
-    using Clock = std::chrono::steady_clock;
+    using Clock = CpuTemperatureState::Clock;
     auto nextProbe = Clock::time_point::min();
     bool sdkReady = false;
 
@@ -138,7 +138,19 @@ void CpuReader::Run()
         }
         const auto celsius = sdkReady ? ReadTemperature() : std::nullopt;
         lock.lock();
-        celsius_ = celsius;
+        if (sdkReady)
+        {
+            const auto now = Clock::now();
+            temperature_.Record(celsius, now);
+            if (temperature_.ShouldRestart(now))
+            {
+                temperature_ = {};
+                sdkReady = false;
+                lock.unlock();
+                UnloadTemperatureSdk();
+                lock.lock();
+            }
+        }
         readyToRead_.wait(lock, [this] { return stopRequested_ || readRequested_; });
     }
     lock.unlock();

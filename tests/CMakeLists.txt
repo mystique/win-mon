@@ -35,6 +35,7 @@ target_link_libraries(WinMonTestWindows PUBLIC WinMonCore WinMonTestNetwork WinM
 
 add_executable(WinMonUnitTests
     support/UnitMain.cpp
+    unit/CpuTemperatureTests.cpp
     unit/NetworkSessionTests.cpp
     unit/OperatorMenuTests.cpp
     unit/SettingTransactionTests.cpp

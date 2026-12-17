@@ -50,7 +50,7 @@ Win Mon 没有主窗口。所有设置都在右键菜单中。Win Mon 默认以�
 
 内存读数保留一位小数。上排显示已用物理内存的百分比。下排显示已用容量，例如「31.2GB」。
 
-「CPU」始终可在「Taskbar Display Content」中选择，默认不勾选。上排显示 Windows 性能计数器提供的总占用率，下排显示温度（°C）。温度不可用时，下排显示「--°C」。测温需要管理员权限。后台先检查 `WinMon.exe` 同目录下的 `fGetTemperature.dll`、`cpuidsdk64.dll` 和 `cpuidsdk.dll`。该目录缺件时，再检查 Windows 的 `System32`。后台只从同一目录加载齐全的一套。
+「CPU」始终可在「Taskbar Display Content」中选择，默认不勾选。上排显示 Windows 性能计数器提供的总占用率，下排显示温度（°C）。暂时读不到温度时，最近一次有效读数最多保留 3 秒。首次读数前或读数过期后显示「--°C」。连续读取失败满 5 秒后，后台会在下次采样时重新初始化测温 SDK。测温需要管理员权限。后台先检查 `WinMon.exe` 同目录下的 `fGetTemperature.dll`、`cpuidsdk64.dll` 和 `cpuidsdk.dll`。该目录缺件时，再检查 Windows 的 `System32`。后台只从同一目录加载齐全的一套。
 
 GPU 读数上排显示占用率，下排显示核心温度（°C）。启动时，Win Mon 通过 NVIDIA 驱动读取这两项数据。两项都可读时，菜单才列出「GPU」。「GPU」默认不勾选。有多块显卡时，Win Mon 选择首块两项都可读的 NVIDIA GPU。用户只选「GPU」且启动时读取失败，Win Mon 本次改用网速显示。
 
