@@ -13,7 +13,10 @@ add_library(WinMonTestNetwork STATIC ../src/WinMon/platform/NetworkObservationRe
 target_include_directories(WinMonTestNetwork PUBLIC ../src/WinMon)
 target_link_libraries(WinMonTestNetwork PUBLIC WinMonCore Iphlpapi ole32)
 
-add_library(WinMonTestRendering STATIC ../src/WinMon/floating/FloatingRateRenderer.cpp)
+add_library(WinMonTestRendering STATIC
+    ../src/WinMon/floating/FloatingRateRenderer.cpp
+    ../src/WinMon/floating/FloatingRateDrawing.cpp
+)
 target_include_directories(WinMonTestRendering PUBLIC ../src/WinMon)
 target_link_libraries(WinMonTestRendering PUBLIC d2d1 windowscodecs ole32)
 
@@ -66,6 +69,13 @@ set_property(TARGET WinMonIntegrationTests PROPERTY INTERPROCEDURAL_OPTIMIZATION
 catch_discover_tests(WinMonIntegrationTests TEST_PREFIX "integration/"
     PROPERTIES LABELS integration TIMEOUT 30 RESOURCE_LOCK winmon_desktop)
 
+find_program(WINMON_POWERSHELL NAMES pwsh)
+if(WINMON_POWERSHELL)
+    add_test(NAME integration/SettingsGuard COMMAND "${WINMON_POWERSHELL}"
+        -NoProfile -NonInteractive -File "${CMAKE_CURRENT_SOURCE_DIR}/integration/SettingsGuardTests.ps1")
+    set_tests_properties(integration/SettingsGuard PROPERTIES LABELS integration TIMEOUT 15)
+endif()
+
 option(WINMON_INTERACTIVE_TESTS "Register tests that require an interactive Windows 11 desktop" OFF)
 if(WINMON_INTERACTIVE_TESTS)
     add_executable(WinMonAcceptanceTests support/WindowsMain.cpp
@@ -80,7 +90,14 @@ if(WINMON_INTERACTIVE_TESTS)
         -NoProfile -NonInteractive -File "${CMAKE_CURRENT_SOURCE_DIR}/acceptance/windows-smoke.ps1"
         -Executable "$<TARGET_FILE:WinMon>")
     set_tests_properties(acceptance/ApplicationLifecycle PROPERTIES
-        LABELS acceptance TIMEOUT 60 RESOURCE_LOCK winmon_desktop)
+        LABELS acceptance TIMEOUT 90 RESOURCE_LOCK winmon_desktop
+        FIXTURES_REQUIRED application_settings)
+    add_test(NAME acceptance/RestoreSettings COMMAND "${WINMON_POWERSHELL}"
+        -NoProfile -NonInteractive -File "${CMAKE_CURRENT_SOURCE_DIR}/acceptance/windows-smoke.ps1"
+        -Executable "$<TARGET_FILE:WinMon>" -Recover)
+    set_tests_properties(acceptance/RestoreSettings PROPERTIES
+        LABELS acceptance TIMEOUT 15 RESOURCE_LOCK winmon_desktop
+        FIXTURES_CLEANUP application_settings)
 endif()
 
 option(WINMON_PRIVILEGE_TESTS "Observe operator-driven UAC changes in a test account" OFF)

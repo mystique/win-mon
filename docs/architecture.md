@@ -54,7 +54,9 @@ flowchart TD
 | GPU 读取 | 从系统目录加载 `nvapi64.dll`，选择首块同时提供占用率和核心温度的显卡 | [NvidiaGpuReader.cpp](../src/WinMon/platform/NvidiaGpuReader.cpp) |
 | 任务栏读数 | 嵌入主任务栏，检查空闲区域，绘制启用组，响应主题和 DPI 变化 | [RateStrip.cpp](../src/WinMon/taskbar/RateStrip.cpp) |
 | 悬浮窗宿主 | 管理本体窗口与阴影窗口；响应拖动与双击，保存位置并控制动画定时器 | [FloatingRateDisplay.cpp](../src/WinMon/floating/FloatingRateDisplay.cpp) |
-| 悬浮窗渲染 | 管理采样历史、圆环与水波；绘制曲线、读数并复用绘制资源 | [FloatingRateRenderer.cpp](../src/WinMon/floating/FloatingRateRenderer.cpp) |
+| 悬浮窗状态 | 管理采样历史、动画、尺寸和图层提交 | [FloatingRateRenderer.cpp](../src/WinMon/floating/FloatingRateRenderer.cpp) |
+| 悬浮窗绘制 | 管理绘制资源，按顺序绘制阴影、本体、圆环、水波、曲线和读数 | [FloatingRateDrawing.cpp](../src/WinMon/floating/FloatingRateDrawing.cpp) |
+| 悬浮窗几何 | 计算胶囊边界、采样点和保留局部极值的曲线控制点 | [FloatingGeometry.h](../src/WinMon/floating/FloatingGeometry.h) |
 | 显示设置 | 读取和保存当前用户的显示偏好与悬浮窗位置 | [OperatorSettings.cpp](../src/WinMon/settings/OperatorSettings.cpp) |
 | 启动权限 | 保存启动权限偏好，完成跨权限的单实例交接 | [PrivilegeRestart.cpp](../src/WinMon/app/PrivilegeRestart.cpp) |
 | 登录启动 | 管理当前用户的注册表启动项和管理员登录计划任务 | [LaunchAtLogin.cpp](../src/WinMon/platform/LaunchAtLogin.cpp) |
@@ -83,7 +85,7 @@ CPU 读数开启时，消息宿主调用 `CpuReader::Read()` 采样总占用率�
 - 所选接口断开时保留选择，显示零速率。所选接口从系统中消失时，恢复选择「All」。
 - 枚举失败时沿用现有行为，提交空快照并回到「All」，保留连接分类缓存。空快照参与采样后，下一次成功采样重新建立计数器基线。
 
-采样和右键菜单共用同一个读取器。连接分类正常缓存 30 秒。查询失败时，读取器在 2 秒后重试。接口 GUID 集合变化时，读取器立即刷新分类。分类不可用时，菜单保留枚举到的全部非回环接口。
+采样和右键菜单共用同一个读取器。连接分类无法启动时，读取器保留网卡快照并在 2 秒后重试。分类枚举一旦启动，读取器将已取得的标识缓存 30 秒。个别属性读取失败或枚举提前结束时，缓存仍使用这个期限。接口 GUID 集合变化时，读取器立即刷新分类。分类不可用时，菜单保留枚举到的全部非回环接口。
 
 ## 显示与动画
 

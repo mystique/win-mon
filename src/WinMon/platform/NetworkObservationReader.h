@@ -30,7 +30,9 @@ public:
     NetworkObservationReader();
     explicit NetworkObservationReader(Sources sources);
     /// Enumeration failure returns an empty observation without replacing cached topology.
-    /// Classification failure preserves the rows and shortens the retry interval to two seconds.
+    /// If classification cannot start, keep all rows and retry after two seconds.
+    /// Once started, cache the IDs collected for 30 seconds, even if an entry was unreadable
+    /// or enumeration stopped early. A topology change always triggers a fresh lookup.
     [[nodiscard]] winmon::NetworkObservation Read();
 
 private:

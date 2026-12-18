@@ -92,6 +92,7 @@ TEST_CASE("Taskbar style changes keep the notification edge fixed", "[acceptance
     for (auto style : {TaskbarDisplayStyle::Compact, TaskbarDisplayStyle::Condensed,
                        TaskbarDisplayStyle::Standard})
     {
+        CAPTURE(style);
         REQUIRE(strip.SetTaskbarDisplayStyle(style));
         REQUIRE(strip.IsDisplayVisible());
         const RECT bounds = test::WindowBounds(window);

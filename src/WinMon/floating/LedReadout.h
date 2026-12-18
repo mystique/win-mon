@@ -107,12 +107,22 @@ inline UINT32 CellColor(size_t source, UINT32 rgb, bool lightTheme, bool litOnly
     return upload ? 0x9affd4 : 0x80e4ff;
 }
 
+struct DrawOptions final
+{
+    float opacity;
+    float progress;
+    bool lightTheme;
+    bool arrowOnRight;
+    bool litOnly;
+    LampStyle style;
+};
+
 /// Draws one fixed-width readout. Progress and opacity are fractions in [0, 1].
 inline void Draw(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush,
                  const std::array<wchar_t, 9>& characters, const std::array<wchar_t, 9>& previous,
-                 float x, float baseline, UINT32 rgb, float opacity, float progress,
-                 bool lightTheme, bool arrowOnRight, bool litOnly, LampStyle style)
+                 float x, float baseline, UINT32 rgb, const DrawOptions& options)
 {
+    const auto& [opacity, progress, lightTheme, arrowOnRight, litOnly, style] = options;
     const float stripRadius = lightTheme ? 0.46f : 0.4f;
     const auto dark = D2D1::ColorF(lightTheme ? 0xb4bfc4 : 0x34424a, opacity);
 

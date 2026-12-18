@@ -87,6 +87,8 @@ cmake --build build --config Release --target check-format check-tidy
 格式检查涵盖手写 C++、头文件和验收用 C# 代码，排除 Punctum 字形数据。
 clang-tidy 检查内部默认实参、多变量声明和嵌套条件表达式。
 网络集成用例在系统枚举接口处注入失败及空列表，通过真实读取器、菜单和采样验证回退与恢复。
+分类缓存测试分别覆盖无法启动分类时的 2 秒重试，以及已取得部分分类结果时的 30 秒缓存。
+布尔设置的异常值测试按设置表长度生成输入，新增设置会自动参与测试。
 
 ## 桌面验收
 
@@ -113,8 +115,24 @@ ctest --test-dir build -C Release -L acceptance --output-on-failure
 cmake -S . -B build -A x64 -DWINMON_INTERACTIVE_TESTS=OFF
 ```
 
-进程验收会通过原生菜单切换网络，检查 Shell 恢复前后的选择和悬浮窗位置，
-并在重新启动后检查任务栏和悬浮窗位置。该验收会临时使用普通权限启动设置。
+进程验收会通过原生菜单切换网络，确认托盘图标从存在到消失再到恢复，
+检查 Shell 恢复前后的网络选择和悬浮窗位置，并在重启后验证任务栏与悬浮窗位置。
+测试会临时使用普通权限启动设置，并检查运行进程的账户 SID 和提升状态。
+
+### 异常恢复
+
+请通过 CTest 运行完整进程验收。监护脚本在修改任何值之前，先把原值、类型和原键是否存在
+写入 `%LOCALAPPDATA%\WinMon-Acceptance.clixml`。它在独立进程中运行界面操作，
+超过 45 秒时停止该测试进程树并恢复设置。CTest 的外层超时为 90 秒。
+如果监护脚本中途结束，CTest 会单独执行 `acceptance/RestoreSettings`。
+如果整个 CTest 会话也被中断，下次进程验收前会先恢复遗留备份。
+在已启用桌面验收的构建中，也可以单独运行恢复步骤。
+
+```powershell
+ctest --test-dir build -C Release -R '^acceptance/RestoreSettings$' --output-on-failure
+```
+
+配置时找到 PowerShell 7 后，默认集成测试还会在临时注册表分支验证超时、还原和重复清理。
 
 ### 需要人工参与的端到端验证
 
@@ -129,7 +147,7 @@ cmake -S . -B build -A x64 -DWINMON_INTERACTIVE_TESTS=OFF
 4. 关闭管理员选项，确认普通进程接管，计划任务移除，Run 项恢复。
    关闭登录启动并正常退出，确认两类启动注册均已移除。
 
-权限迁移也提供单独的只读观察脚本。它检查进程 ID、当前用户的权限偏好、Run 项、
+权限迁移也提供单独的只读观察脚本。它检查进程 ID、令牌中的账户 SID 和提升状态、权限偏好、Run 项、
 计划任务的登录触发器、执行级别和程序路径。脚本只观察状态，菜单操作和 UAC 确认由测试人员完成。
 在独立测试账户的普通桌面启动 Release 构建，关闭管理员和登录启动选项。
 从同一账户的管理员开发者 PowerShell 执行下列命令，按照 CTest 输出逐步操作，
@@ -177,4 +195,4 @@ cmake --build build --config Release --target visual-evidence
 - 事务分支及调用顺序：`unit/SettingTransactionTests.cpp`
 - 启动修复与拒绝写入：`integration/SettingsTests.cpp`
 - 实际宿主设置回滚与临时托盘兜底：`acceptance/OperatorActionTests.cpp`
-- 单实例、正常退出和 Shell 消息响应：`acceptance/windows-smoke.ps1`
+- 单实例、正常退出和 Shell 消息响应：`acceptance/windows-smoke.ps1` 和 `acceptance/application-lifecycle.ps1`

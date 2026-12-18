@@ -699,10 +699,14 @@ bool RateStrip::RenderToDc(HDC dc, SIZE size, bool lightTheme, bool hitTestableB
     d2dTarget_->SetTransform(D2D1::Matrix3x2F::Scale(size.cx / stripWidth, size.cy / 22.0f));
     if (content_.rates)
     {
-        led::Draw(d2dTarget_.Get(), d2dBrush_.Get(), up, up, 2, 8, 0x61e5b7, 1, 1, lightTheme,
-                  !taskbarDisplayOnLeft_, true, lamps);
-        led::Draw(d2dTarget_.Get(), d2dBrush_.Get(), down, down, 2, 19, 0x32bdeb, 1, 1, lightTheme,
-                  !taskbarDisplayOnLeft_, true, lamps);
+        const led::DrawOptions options{.opacity = 1,
+                                       .progress = 1,
+                                       .lightTheme = lightTheme,
+                                       .arrowOnRight = !taskbarDisplayOnLeft_,
+                                       .litOnly = true,
+                                       .style = lamps};
+        led::Draw(d2dTarget_.Get(), d2dBrush_.Get(), up, up, 2, 8, 0x61e5b7, options);
+        led::Draw(d2dTarget_.Get(), d2dBrush_.Get(), down, down, 2, 19, 0x32bdeb, options);
     }
     if (content_.cpu || content_.gpu || content_.memory)
     {

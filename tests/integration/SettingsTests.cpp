@@ -1,6 +1,8 @@
 #include "settings/OperatorSettings.h"
 #include "support/IsolatedRegistry.h"
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
+#include <iterator>
 
 namespace
 {
@@ -46,6 +48,7 @@ TEST_CASE("Taskbar display style survives startup and ignores invalid values",
     for (auto style : {TaskbarDisplayStyle::Compact, TaskbarDisplayStyle::Condensed,
                        TaskbarDisplayStyle::Standard})
     {
+        CAPTURE(style);
         REQUIRE(settings::SetTaskbarDisplayStyle(style));
         CHECK(settings::LoadStartupToggles(false).taskbarDisplayStyle == style);
     }
@@ -56,7 +59,7 @@ TEST_CASE("Taskbar display style survives startup and ignores invalid values",
 
 TEST_CASE("Boolean settings persist and reject invalid registry data", "[integration][registry]")
 {
-    const auto index = GENERATE(0, 1, 2, 3, 4, 5, 6, 7, 8);
+    const auto index = GENERATE(Catch::Generators::range(size_t{0}, std::size(flags)));
     CAPTURE(index);
     test::IsolatedRegistry registry;
     const auto& setting = flags[index];
@@ -71,6 +74,7 @@ TEST_CASE("Boolean settings persist and reject invalid registry data", "[integra
     }
     for (DWORD value : {2u, 0xffffffffu})
     {
+        CAPTURE(value);
         test::WriteDword(setting.name, value);
 
         CHECK(setting.read() == setting.defaultValue);
@@ -150,6 +154,7 @@ TEST_CASE("Floating position validates binary type and length", "[integration][r
 
     for (DWORD type : {REG_DWORD, REG_BINARY})
     {
+        CAPTURE(type);
         test::WriteValue(productKey, L"FloatingDisplayPosition", type, &invalid, sizeof(invalid));
 
         CHECK_FALSE(settings::GetFloatingDisplayPosition(position));
@@ -164,11 +169,13 @@ TEST_CASE("Opacity validates writes and normalizes legacy values", "[integration
 
     for (int value : {10, 40, 100})
     {
+        CAPTURE(value);
         REQUIRE(settings::SetFloatingDisplayOpacity(value));
         CHECK(settings::GetFloatingDisplayOpacity() == value);
     }
     for (int value : {0, 101, 45})
     {
+        CAPTURE(value);
         CHECK_FALSE(settings::SetFloatingDisplayOpacity(value));
     }
     test::WriteDword(L"FloatingDisplayOpacity", 45);
@@ -177,6 +184,7 @@ TEST_CASE("Opacity validates writes and normalizes legacy values", "[integration
 
     for (DWORD value : {0u, 9u, 101u, 0xffffffffu})
     {
+        CAPTURE(value);
         test::WriteDword(L"FloatingDisplayOpacity", value);
 
         CHECK(settings::GetFloatingDisplayOpacity() == 100);
@@ -196,6 +204,7 @@ TEST_CASE("Theme follows the isolated Windows preference", "[integration][regist
 
     for (DWORD value : {1u, 0u})
     {
+        CAPTURE(value);
         test::WriteValue(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                          L"AppsUseLightTheme", REG_DWORD, &value, sizeof(value));
         CHECK(settings::IsLightTheme() == (value != 0));

@@ -1,16 +1,30 @@
 #include "floating/FloatingRateRenderer.h"
 #include <catch2/catch_test_macros.hpp>
+#include <algorithm>
 #include <limits>
 
 namespace
 {
+constexpr FloatingFrame dryFrame{.pulsePhase = 0.3,
+                                 .waterLevel = 0,
+                                 .textProgress = 1,
+                                 .transition = nullptr,
+                                 .chartProgress = 1,
+                                 .scrollProgress = 1};
+constexpr FloatingFrame activityFrame{.pulsePhase = 0.5,
+                                      .waterLevel = -1,
+                                      .textProgress = 1,
+                                      .transition = nullptr,
+                                      .chartProgress = 1,
+                                      .scrollProgress = 1};
+
 struct RenderFixture
 {
     FloatingRateRenderer renderer;
 
     void render()
     {
-        REQUIRE(renderer.Render(L"0.0 K/s", L"0.0 K/s", 96, 0.3, 0, 1, nullptr, 1, 1));
+        REQUIRE(renderer.Render(L"0.0 K/s", L"0.0 K/s", 96, dryFrame));
     }
 
     static int X(float x)
@@ -49,7 +63,6 @@ struct RenderFixture
 
 TEST_CASE("Scrolling trends stay clipped between samples", "[integration][rendering]")
 {
-
     FloatingRateRenderer scrolling;
 
     REQUIRE(!scrolling.HasScrollingTrend());
@@ -61,7 +74,14 @@ TEST_CASE("Scrolling trends stay clipped between samples", "[integration][render
     REQUIRE(scrolling.HasScrollingTrend());
 
     const auto scrollFrame = [&](float progress) {
-        REQUIRE(scrolling.Render(L"12.3 K/s", L"45.6 K/s", 384, 0.3, 0, 1, nullptr, 1, progress));
+        CAPTURE(progress);
+        REQUIRE(scrolling.Render(L"12.3 K/s", L"45.6 K/s", 384,
+                                 {.pulsePhase = 0.3,
+                                  .waterLevel = 0,
+                                  .textProgress = 1,
+                                  .transition = nullptr,
+                                  .chartProgress = 1,
+                                  .scrollProgress = progress}));
 
         return scrolling.Pixels();
     };
@@ -79,11 +99,18 @@ TEST_CASE("Scrolling trends stay clipped between samples", "[integration][render
             if (startScroll[y * scrolling.PixelSize().cx + x] !=
                 endScroll[y * scrolling.PixelSize().cx + x])
             {
+                CAPTURE(x, y);
                 REQUIRE((x >= 208 && x <= 472 && y >= 24 && y <= 192));
             }
         }
     }
-    REQUIRE(!scrolling.Render(L"12.3 K/s", L"45.6 K/s", 384, 0.3, 0, 1, nullptr, 1, -1));
+    REQUIRE(!scrolling.Render(L"12.3 K/s", L"45.6 K/s", 384,
+                              {.pulsePhase = 0.3,
+                               .waterLevel = 0,
+                               .textProgress = 1,
+                               .transition = nullptr,
+                               .chartProgress = 1,
+                               .scrollProgress = -1}));
 
     scrolling.ResetHistory();
     scrolling.AddSample(0, 0);
@@ -97,8 +124,10 @@ TEST_CASE_METHOD(RenderFixture, "Ring arcs and trends retain their geometry",
 {
     for (bool up : {true, false})
     {
+        CAPTURE(up);
         for (double ratio : {0.0, 0.25, 0.5, 1.0})
         {
+            CAPTURE(ratio);
             renderer.ResetHistory();
             renderer.AddSample(up ? ratio * 1000 : 0, up ? 0 : ratio * 1000);
             render();
@@ -137,6 +166,7 @@ TEST_CASE_METHOD(RenderFixture, "Ring arcs and trends retain their geometry",
             if (renderer.Pixels()[y * renderer.PixelSize().cx + x] !=
                 empty[y * renderer.PixelSize().cx + x])
             {
+                CAPTURE(x, y);
                 REQUIRE((x >= X(35) && x <= X(74) && y >= Y(15) && y <= Y(39)));
             }
         }
@@ -145,17 +175,17 @@ TEST_CASE_METHOD(RenderFixture, "Ring arcs and trends retain their geometry",
 
     const auto beforeText = renderer.Pixels();
 
-    REQUIRE(renderer.Render(L"999.9 G/s", L"12.8 M/s", 96, 0.3, 0, 1, nullptr, 1, 1));
+    REQUIRE(renderer.Render(L"999.9 G/s", L"12.8 M/s", 96, dryFrame));
     REQUIRE(renderer.Pixels() != beforeText);
 
     const auto successful = renderer.Pixels();
 
-    REQUIRE(!renderer.Render(L"0.0 K/s", L"0.0 K/s", 0, 0.5, -1, 1, nullptr, 1, 1));
+    REQUIRE(!renderer.Render(L"0.0 K/s", L"0.0 K/s", 0, activityFrame));
     REQUIRE(renderer.Pixels() == successful);
 
     renderer.ReleaseTarget();
 
-    REQUIRE(renderer.Render(L"999.9 G/s", L"12.8 M/s", 96, 0.3, 0, 1, nullptr, 1, 1));
+    REQUIRE(renderer.Render(L"999.9 G/s", L"12.8 M/s", 96, dryFrame));
     REQUIRE(renderer.Pixels() == successful);
     REQUIRE((FloatingRateRenderer::HitTest({25, 27}, 96, 1, 1) &&
              !FloatingRateRenderer::HitTest({1, 27}, 96, 1, 1)));
@@ -167,11 +197,23 @@ TEST_CASE_METHOD(RenderFixture, "Water animation affects only the ring", "[integ
     renderer.ResetHistory();
     renderer.AddSample(1000, 1000);
 
-    REQUIRE(renderer.Render(L"1.0 K/s", L"1.0 K/s", 96, 0.1, -1, 1, nullptr, 1, 1));
+    REQUIRE(renderer.Render(L"1.0 K/s", L"1.0 K/s", 96,
+                            {.pulsePhase = 0.1,
+                             .waterLevel = -1,
+                             .textProgress = 1,
+                             .transition = nullptr,
+                             .chartProgress = 1,
+                             .scrollProgress = 1}));
 
     const auto water = renderer.Pixels();
 
-    REQUIRE(renderer.Render(L"1.0 K/s", L"1.0 K/s", 96, 0.7, -1, 1, nullptr, 1, 1));
+    REQUIRE(renderer.Render(L"1.0 K/s", L"1.0 K/s", 96,
+                            {.pulsePhase = 0.7,
+                             .waterLevel = -1,
+                             .textProgress = 1,
+                             .transition = nullptr,
+                             .chartProgress = 1,
+                             .scrollProgress = 1}));
     int changed = 0;
 
     for (int y = 0; y < 54; ++y)
@@ -182,6 +224,7 @@ TEST_CASE_METHOD(RenderFixture, "Water animation affects only the ring", "[integ
                 water[y * renderer.PixelSize().cx + x])
             {
                 ++changed;
+                CAPTURE(x, y);
                 REQUIRE((x - 27) * (x - 27) + (y - 27) * (y - 27) < 290);
             }
         }
@@ -194,18 +237,31 @@ TEST_CASE_METHOD(RenderFixture, "Text visibility retains charts at every DPI",
 {
     for (UINT dpi : {96u, 120u, 144u, 192u})
     {
-        REQUIRE(renderer.Render(L"999.9 G/s", L"12.8 M/s", dpi, 0.3, 0.5f, 1, nullptr, 1, 1));
+        CAPTURE(dpi);
+        REQUIRE(renderer.Render(L"999.9 G/s", L"12.8 M/s", dpi,
+                                {.pulsePhase = 0.3,
+                                 .waterLevel = 0.5f,
+                                 .textProgress = 1,
+                                 .transition = nullptr,
+                                 .chartProgress = 1,
+                                 .scrollProgress = 1}));
 
         const auto expanded = renderer.Pixels();
         const auto expandedSize = renderer.PixelSize();
 
-        REQUIRE(!renderer.Render(L"invalid", L"12.8 M/s", dpi, 0.5, -1, 1, nullptr, 1, 1));
+        REQUIRE(!renderer.Render(L"invalid", L"12.8 M/s", dpi, activityFrame));
         REQUIRE(expanded == renderer.Pixels());
 
         for (float progress : {0.5f, 0.0f, 1.0f})
         {
-            REQUIRE(renderer.Render(L"999.9 G/s", L"12.8 M/s", dpi, 0.3, 0.5f, progress, nullptr, 1,
-                                    1));
+            CAPTURE(progress);
+            REQUIRE(renderer.Render(L"999.9 G/s", L"12.8 M/s", dpi,
+                                    {.pulsePhase = 0.3,
+                                     .waterLevel = 0.5f,
+                                     .textProgress = progress,
+                                     .transition = nullptr,
+                                     .chartProgress = 1,
+                                     .scrollProgress = 1}));
             const auto size = renderer.PixelSize();
 
             REQUIRE((size.cy == expandedSize.cy && (progress == 1 || size.cx < expandedSize.cx)));
@@ -214,16 +270,20 @@ TEST_CASE_METHOD(RenderFixture, "Text visibility retains charts at every DPI",
             {
                 for (int x = MulDiv(X(8), dpi, 96); x < MulDiv(X(74), dpi, 96); ++x)
                 {
-                    REQUIRE(renderer.Pixels()[y * size.cx + x] ==
-                            expanded[y * expandedSize.cx + x]);
+                    const auto pixel = renderer.Pixels()[y * size.cx + x];
+                    if (pixel != expanded[y * expandedSize.cx + x])
+                    {
+                        CAPTURE(x, y);
+                        FAIL("Chart changed during text transition");
+                    }
                 }
             }
         }
-        REQUIRE(renderer.Render(L"1000.0 K/s", L"1000.0 M/s", dpi, 0.5, -1, 1, nullptr, 1, 1));
+        REQUIRE(renderer.Render(L"1000.0 K/s", L"1000.0 M/s", dpi, activityFrame));
 
         const auto saturated = renderer.Pixels();
 
-        REQUIRE(renderer.Render(L"999.9 K/s", L"999.9 M/s", dpi, 0.5, -1, 1, nullptr, 1, 1));
+        REQUIRE(renderer.Render(L"999.9 K/s", L"999.9 M/s", dpi, activityFrame));
         REQUIRE(saturated == renderer.Pixels());
     }
 }
@@ -253,13 +313,14 @@ TEST_CASE_METHOD(RenderFixture, "Embedded LED lamps and readout transitions are 
 {
     renderer.ResetHistory();
 
-    REQUIRE(renderer.Render(L"0.0 K/s", L"0.0 K/s", 384, 0.3, 0, 1, nullptr, 1, 1));
+    REQUIRE(renderer.Render(L"0.0 K/s", L"0.0 K/s", 384, dryFrame));
     const char* arrow[] = {"..#..", ".###.", "#.#.#", "..#..", "..#..", "..#..", "..#.."};
 
     for (int row = 0; row < 7; ++row)
     {
         for (int column = 0; column < 5; ++column)
         {
+            CAPTURE(row, column);
             const int x =
                 static_cast<int>((27 + (77 + column * 1.05f - 20) * (37.0f * 12 / 11 / 24)) * 4);
             const int y = static_cast<int>(
@@ -280,6 +341,7 @@ TEST_CASE_METHOD(RenderFixture, "Embedded LED lamps and readout transitions are 
     {
         for (int column = 0; column < 3; ++column)
         {
+            CAPTURE(row, column);
             const int x = static_cast<int>(
                 (27 + (100.625f + column * 1.05f - 20) * (37.0f * 12 / 11 / 24)) * 4);
             const int y = static_cast<int>(
@@ -300,55 +362,78 @@ TEST_CASE_METHOD(RenderFixture, "Embedded LED lamps and readout transitions are 
     {
         for (wchar_t unit : {L'K', L'M', L'G'})
         {
+            CAPTURE(digit, unit);
             std::wstring value{digit, digit, digit, L'.', digit, L' ', unit, L'/', L's'};
 
-            REQUIRE(renderer.Render(value, value, 96, 0.5, -1, 1, nullptr, 1, 1));
+            REQUIRE(renderer.Render(value, value, 96, activityFrame));
         }
     }
     renderer.ResetHistory();
     LedReadoutTransition change{L"128.0 K/s", L"128.0 K/s", 0};
+    const FloatingFrame transitionFrame{.pulsePhase = 0.3,
+                                        .waterLevel = 0,
+                                        .textProgress = 1,
+                                        .transition = &change,
+                                        .chartProgress = 1,
+                                        .scrollProgress = 1};
 
-    REQUIRE(renderer.Render(change.upload, change.download, 384, 0.3, 0, 1, nullptr, 1, 1));
+    REQUIRE(renderer.Render(change.upload, change.download, 384, dryFrame));
 
     const auto oldReading = renderer.Pixels();
 
-    REQUIRE(renderer.Render(L"129.0 K/s", L"129.0 K/s", 384, 0.3, 0, 1, &change, 1, 1));
+    REQUIRE(renderer.Render(L"129.0 K/s", L"129.0 K/s", 384, transitionFrame));
     REQUIRE(renderer.Pixels() == oldReading);
 
     change.progress = 0.5f;
 
-    REQUIRE(renderer.Render(L"129.0 K/s", L"129.0 K/s", 384, 0.3, 0, 1, &change, 1, 1));
+    REQUIRE(renderer.Render(L"129.0 K/s", L"129.0 K/s", 384, transitionFrame));
     REQUIRE(((renderer.Pixels()[brightY * renderer.PixelSize().cx + brightX] >> 8) & 255) < 100);
 
     for (int y = 0; y < renderer.PixelSize().cy; ++y)
     {
         for (int x = 0; x < static_cast<int>((27 + (94.3f - 20) * (37.0f * 12 / 11 / 24)) * 4); ++x)
         {
-            REQUIRE(renderer.Pixels()[y * renderer.PixelSize().cx + x] ==
-                    oldReading[y * renderer.PixelSize().cx + x]);
+            const int index = y * renderer.PixelSize().cx + x;
+            if (renderer.Pixels()[index] != oldReading[index])
+            {
+                CAPTURE(x, y);
+                FAIL("Unchanged cell changed during a readout transition");
+            }
         }
     }
     change.progress = 1;
 
-    REQUIRE(renderer.Render(L"129.0 K/s", L"129.0 K/s", 384, 0.3, 0, 1, &change, 1, 1));
+    REQUIRE(renderer.Render(L"129.0 K/s", L"129.0 K/s", 384, transitionFrame));
 
     const auto settled = renderer.Pixels();
 
-    REQUIRE(renderer.Render(L"129.0 K/s", L"129.0 K/s", 384, 0.3, 0, 1, nullptr, 1, 1));
+    REQUIRE(renderer.Render(L"129.0 K/s", L"129.0 K/s", 384, dryFrame));
     REQUIRE(renderer.Pixels() == settled);
 }
 
 TEST_CASE_METHOD(RenderFixture, "Independent visibility and alpha work at every DPI",
                  "[integration][rendering]")
 {
-    REQUIRE(renderer.Render(L"12.3 K/s", L"45.6 M/s", 96, 0.3, 0.5, 0, nullptr, 0, 1));
+    REQUIRE(renderer.Render(L"12.3 K/s", L"45.6 M/s", 96,
+                            {.pulsePhase = 0.3,
+                             .waterLevel = 0.5,
+                             .textProgress = 0,
+                             .transition = nullptr,
+                             .chartProgress = 0,
+                             .scrollProgress = 1}));
     REQUIRE((renderer.PixelSize().cx == 54 && renderer.PixelSize().cy == 54));
     REQUIRE((!FloatingRateRenderer::HitTest({50, 5}, 96, 0, 0) &&
              FloatingRateRenderer::HitTest({27, 27}, 96, 0, 0)));
 
     const auto circlePixels = renderer.Pixels();
 
-    REQUIRE(renderer.Render(L"999.9 G/s", L"999.9 M/s", 96, 0.3, 0.5, 1, nullptr, 0, 1));
+    REQUIRE(renderer.Render(L"999.9 G/s", L"999.9 M/s", 96,
+                            {.pulsePhase = 0.3,
+                             .waterLevel = 0.5,
+                             .textProgress = 1,
+                             .transition = nullptr,
+                             .chartProgress = 0,
+                             .scrollProgress = 1}));
 
     for (int y = 7; y <= 47; ++y)
     {
@@ -356,6 +441,7 @@ TEST_CASE_METHOD(RenderFixture, "Independent visibility and alpha work at every 
         {
             if ((x - 27) * (x - 27) + (y - 27) * (y - 27) <= 420)
             {
+                CAPTURE(x, y);
                 REQUIRE(renderer.Pixels()[y * renderer.PixelSize().cx + x] ==
                         circlePixels[y * 54 + x]);
             }
@@ -365,10 +451,17 @@ TEST_CASE_METHOD(RenderFixture, "Independent visibility and alpha work at every 
 
     for (float charts : {0.0f, 0.5f, 1.0f})
     {
+        CAPTURE(charts);
         for (float text : {0.0f, 0.5f, 1.0f})
         {
-            REQUIRE(
-                renderer.Render(L"12.3 K/s", L"45.6 M/s", 144, 0.3, 0.5, text, nullptr, charts, 1));
+            CAPTURE(text);
+            REQUIRE(renderer.Render(L"12.3 K/s", L"45.6 M/s", 144,
+                                    {.pulsePhase = 0.3,
+                                     .waterLevel = 0.5,
+                                     .textProgress = text,
+                                     .transition = nullptr,
+                                     .chartProgress = charts,
+                                     .scrollProgress = 1}));
         }
     }
     renderer.ResetHistory();
@@ -379,14 +472,16 @@ TEST_CASE_METHOD(RenderFixture, "Independent visibility and alpha work at every 
     }
     for (UINT dpi : {96u, 120u, 144u, 192u})
     {
-        REQUIRE(renderer.Render(L"999.9 G/s", L"999.9 M/s", dpi, 0.5, -1, 1, nullptr, 1, 1));
+        CAPTURE(dpi);
+        REQUIRE(renderer.Render(L"999.9 G/s", L"999.9 M/s", dpi, activityFrame));
 
-        for (DWORD pixel : renderer.Pixels())
-        {
+        const auto& pixels = renderer.Pixels();
+        const auto invalid = std::find_if(pixels.begin(), pixels.end(), [](DWORD pixel) {
             const DWORD alpha = pixel >> 24;
-
-            REQUIRE(((pixel & 255) <= alpha && ((pixel >> 8) & 255) <= alpha &&
-                     ((pixel >> 16) & 255) <= alpha));
-        }
+            return (pixel & 255) > alpha || ((pixel >> 8) & 255) > alpha ||
+                   ((pixel >> 16) & 255) > alpha;
+        });
+        CAPTURE(invalid - pixels.begin());
+        REQUIRE(invalid == pixels.end());
     }
 }

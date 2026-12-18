@@ -210,3 +210,40 @@ TEST_CASE_METHOD(OperatorFixture, "Hidden taskbar settings preserve the last con
     CHECK(host.MenuToggles().taskbarContextMenuEnabled);
     CHECK(settings::IsTaskbarContextMenuEnabled());
 }
+
+TEST_CASE_METHOD(OperatorFixture, "Each content command persists only its selected group",
+                 "[acceptance][settings]")
+{
+    using Kind = winmon::OperatorActionKind;
+    const auto check = [&](RateStrip::Content expected) {
+        const auto live = host.MenuToggles();
+        const auto saved = settings::LoadStartupToggles(live.gpuAvailable);
+        CHECK(live.taskbarRatesVisible == expected.rates);
+        CHECK(live.taskbarMemoryVisible == expected.memory);
+        CHECK(live.cpuVisible == expected.cpu);
+        CHECK(live.gpuVisible == expected.gpu);
+        CHECK(saved.taskbarRatesVisible == expected.rates);
+        CHECK(saved.taskbarMemoryVisible == expected.memory);
+        CHECK(saved.cpuVisible == expected.cpu);
+        CHECK(saved.gpuVisible == expected.gpu);
+    };
+
+    const RateStrip::Content initial{.rates = true, .memory = true, .gpu = false, .cpu = false};
+    host.ExecuteOperatorAction({Kind::HideTaskbarRates});
+    check({.rates = false, .memory = true, .gpu = false, .cpu = false});
+    host.ExecuteOperatorAction({Kind::ShowTaskbarRates});
+    host.ExecuteOperatorAction({Kind::HideTaskbarMemory});
+    check({.rates = true, .memory = false, .gpu = false, .cpu = false});
+    host.ExecuteOperatorAction({Kind::ShowTaskbarMemory});
+    host.ExecuteOperatorAction({Kind::ShowTaskbarCpu});
+    check({.rates = true, .memory = true, .gpu = false, .cpu = true});
+    host.ExecuteOperatorAction({Kind::HideTaskbarCpu});
+    check(initial);
+
+    const bool available = host.MenuToggles().gpuAvailable;
+    CAPTURE(available);
+    host.ExecuteOperatorAction({Kind::ShowTaskbarGpu});
+    check({.rates = true, .memory = true, .gpu = available, .cpu = false});
+    host.ExecuteOperatorAction({Kind::HideTaskbarGpu});
+    check(initial);
+}

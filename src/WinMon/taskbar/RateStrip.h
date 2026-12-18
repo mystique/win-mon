@@ -67,6 +67,11 @@ public:
         return content_.rates;
     }
 
+    [[nodiscard]] Content VisibleContent() const noexcept
+    {
+        return content_;
+    }
+
     void SetContentVisible(Content content) noexcept;
 
     bool IsMemoryVisible() const noexcept

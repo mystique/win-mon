@@ -124,44 +124,20 @@ void TrayMessageWindow::ChangeSignIn(bool enabled)
     }
 }
 
-void TrayMessageWindow::ChangeTaskbarContent(Kind kind)
+void TrayMessageWindow::ChangeTaskbarContent(bool RateStrip::Content::* group, bool visible,
+                                             bool (*persist)(bool) noexcept)
 {
-    auto selection = MenuToggles();
-    bool saved;
-    if (kind == Kind::ShowTaskbarCpu || kind == Kind::HideTaskbarCpu)
-    {
-        selection.cpuVisible = kind == Kind::ShowTaskbarCpu;
-        saved = settings::SetTaskbarCpuVisible(selection.cpuVisible);
-    }
-    else if (kind == Kind::ShowTaskbarGpu || kind == Kind::HideTaskbarGpu)
-    {
-        selection.gpuVisible = kind == Kind::ShowTaskbarGpu;
-        saved = settings::SetTaskbarGpuVisible(selection.gpuVisible);
-    }
-    else if (kind == Kind::ShowTaskbarRates || kind == Kind::HideTaskbarRates)
-    {
-        selection.taskbarRatesVisible = kind == Kind::ShowTaskbarRates;
-        saved = settings::SetTaskbarRatesVisible(selection.taskbarRatesVisible);
-    }
-    else
-    {
-        selection.taskbarMemoryVisible = kind == Kind::ShowTaskbarMemory;
-        saved = settings::SetTaskbarMemoryVisible(selection.taskbarMemoryVisible);
-    }
-
-    if (saved)
-    {
-        rateStrip_.SetContentVisible({.rates = selection.taskbarRatesVisible,
-                                      .memory = selection.taskbarMemoryVisible,
-                                      .gpu = selection.gpuVisible,
-                                      .cpu = selection.cpuVisible});
-        MaintainMenuAccess();
-    }
-    else
+    auto selection = rateStrip_.VisibleContent();
+    selection.*group = visible;
+    if (!persist(visible))
     {
         MessageBoxW(L"Win Mon could not save the taskbar content setting.", L"Win Mon",
                     MB_OK | MB_ICONERROR);
+        return;
     }
+
+    rateStrip_.SetContentVisible(selection);
+    MaintainMenuAccess();
 }
 
 void TrayMessageWindow::ChangeTaskbarPosition(bool left)
@@ -276,13 +252,23 @@ void TrayMessageWindow::ExecuteOperatorAction(winmon::OperatorAction action)
         break;
     case Kind::ShowTaskbarCpu:
     case Kind::HideTaskbarCpu:
+        ChangeTaskbarContent(&RateStrip::Content::cpu, action.kind == Kind::ShowTaskbarCpu,
+                             settings::SetTaskbarCpuVisible);
+        break;
     case Kind::ShowTaskbarGpu:
     case Kind::HideTaskbarGpu:
+        ChangeTaskbarContent(&RateStrip::Content::gpu, action.kind == Kind::ShowTaskbarGpu,
+                             settings::SetTaskbarGpuVisible);
+        break;
     case Kind::ShowTaskbarRates:
     case Kind::HideTaskbarRates:
+        ChangeTaskbarContent(&RateStrip::Content::rates, action.kind == Kind::ShowTaskbarRates,
+                             settings::SetTaskbarRatesVisible);
+        break;
     case Kind::ShowTaskbarMemory:
     case Kind::HideTaskbarMemory:
-        ChangeTaskbarContent(action.kind);
+        ChangeTaskbarContent(&RateStrip::Content::memory, action.kind == Kind::ShowTaskbarMemory,
+                             settings::SetTaskbarMemoryVisible);
         break;
     case Kind::SetTaskbarDisplayLeft:
     case Kind::SetTaskbarDisplayRight:

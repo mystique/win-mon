@@ -88,6 +88,7 @@ TEST_CASE("Visibility cycles are reversible and failed steps retain direction", 
         for (const auto expected :
              {std::pair{false, true}, {true, true}, {true, false}, {false, false}})
         {
+            CAPTURE(cycle, expected.first, expected.second);
             auto step = renderer.NextVisibilityCycleStep();
 
             CHECK(step.changeText == expected.first);
@@ -126,4 +127,41 @@ TEST_CASE("A failed visibility change can restore the exact in-flight state", "[
     CHECK(renderer.CaptureVisibilityState().text.duration == before.text.duration);
     CHECK_FALSE(renderer.StepAnimation(1300, true, true));
     CHECK_FALSE(renderer.HasActiveVisibilityTransition());
+}
+
+TEST_CASE("Trend interpolation preserves peaks, valleys and the outgoing sample",
+          "[unit][animation]")
+{
+    floating::History history{};
+    history[13] = 0;
+    history[14] = 1000;
+    history[15] = 250;
+    history[16] = 500;
+    const floating::TrendCurve curve{history, 13, 1000, 15, 26.25f};
+
+    const auto rise = curve.SegmentTo(14);
+    const auto fall = curve.SegmentTo(15);
+    const auto rebound = curve.SegmentTo(16);
+    CHECK(rise.point3.y == 15);
+    CHECK(rise.point2.y == rise.point3.y);
+    CHECK(fall.point1.y == rise.point3.y);
+    CHECK(fall.point2.y == fall.point3.y);
+    CHECK(rebound.point1.y == fall.point3.y);
+    CHECK(rebound.point3.x == Catch::Approx(floating::kChartLeft + floating::kChartWidth));
+
+    const floating::TrendCurve scrolling{history, 0, 1000, 15, 26.25f};
+    CHECK(scrolling.Point(0).x < floating::kChartLeft);
+    CHECK(scrolling.Point(1).x == floating::kChartLeft);
+    CHECK(scrolling.SegmentTo(1).point1.y == 26.25f);
+}
+
+TEST_CASE("Two samples produce a straight trend between their endpoints", "[unit][animation]")
+{
+    floating::History history{};
+    history[16] = 1000;
+    const floating::TrendCurve curve{history, 15, 1000, 0, 12};
+    const auto segment = curve.SegmentTo(16);
+    CHECK(segment.point1.y == 8);
+    CHECK(segment.point2.y == 4);
+    CHECK(segment.point3.y == 0);
 }

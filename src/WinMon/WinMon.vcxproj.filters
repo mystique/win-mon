@@ -17,7 +17,9 @@
     <ClCompile Include="floating\FloatingRateDisplay.cpp"><Filter>floating</Filter></ClCompile>
     <ClInclude Include="floating\FloatingRateDisplay.h"><Filter>floating</Filter></ClInclude>
     <ClCompile Include="floating\FloatingRateRenderer.cpp"><Filter>floating</Filter></ClCompile>
+    <ClCompile Include="floating\FloatingRateDrawing.cpp"><Filter>floating</Filter></ClCompile>
     <ClInclude Include="floating\FloatingRateRenderer.h"><Filter>floating</Filter></ClInclude>
+    <ClInclude Include="floating\FloatingGeometry.h"><Filter>floating</Filter></ClInclude>
     <ClInclude Include="floating\PunctumGlyphs.h"><Filter>floating</Filter></ClInclude>
     <ClCompile Include="platform\LaunchAtLogin.cpp"><Filter>platform</Filter></ClCompile>
     <ClInclude Include="platform\LaunchAtLogin.h"><Filter>platform</Filter></ClInclude>

@@ -61,8 +61,13 @@ int main(int argc, char** argv)
             {
                 for (bool text : {false, true})
                 {
-                    if (!renderer.Render(L"999.9 G/s", L"12.8 M/s", dpi, 0.3, 0.5,
-                                         text ? 1.0f : 0.0f, nullptr, charts ? 1.0f : 0.0f, 1))
+                    if (!renderer.Render(L"999.9 G/s", L"12.8 M/s", dpi,
+                                         {.pulsePhase = 0.3,
+                                          .waterLevel = 0.5,
+                                          .textProgress = text ? 1.0f : 0.0f,
+                                          .transition = nullptr,
+                                          .chartProgress = charts ? 1.0f : 0.0f,
+                                          .scrollProgress = 1}))
                     {
                         throw std::runtime_error("Cannot render evidence frame");
                     }
@@ -80,8 +85,13 @@ int main(int argc, char** argv)
         }
         for (int frame = 0; frame < 30; ++frame)
         {
-            if (!renderer.Render(L"12.3 K/s", L"45.6 M/s", 144, frame / 30.0, 0.5, 1, nullptr, 1,
-                                 frame / 30.0f))
+            if (!renderer.Render(L"12.3 K/s", L"45.6 M/s", 144,
+                                 {.pulsePhase = frame / 30.0,
+                                  .waterLevel = 0.5,
+                                  .textProgress = 1,
+                                  .transition = nullptr,
+                                  .chartProgress = 1,
+                                  .scrollProgress = frame / 30.0f}))
             {
                 throw std::runtime_error("Cannot render animation evidence");
             }

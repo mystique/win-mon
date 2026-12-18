@@ -11,6 +11,7 @@ TEST_CASE("Taskbar display styles are mutually exclusive", "[unit][menu]")
 
     for (int i : {1, 2, 0})
     {
+        CAPTURE(i);
         auto menu = core.BeginOperatorMenu(toggles);
         REQUIRE(menu.has_value());
         const auto& styles = FindItem(*menu, L"Taskbar Display Style").children;
@@ -19,6 +20,7 @@ TEST_CASE("Taskbar display styles are mutually exclusive", "[unit][menu]")
 
         for (int j = 0; j < 3; ++j)
         {
+            CAPTURE(j);
             REQUIRE(styles[j].label == labels[j]);
             REQUIRE(styles[j].radio);
             REQUIRE(styles[j].checked == (static_cast<int>(toggles.taskbarDisplayStyle) == j));
@@ -63,6 +65,7 @@ TEST_CASE("Menu layout and representative action tokens match the operator contr
 
     for (size_t i = 0; i < expectedLabels.size(); ++i)
     {
+        CAPTURE(i);
         REQUIRE((*menu)[i].label == expectedLabels[i]);
         REQUIRE((*menu)[i].separator == expectedLabels[i].empty());
     }
@@ -83,6 +86,7 @@ TEST_CASE("Menu layout and representative action tokens match the operator contr
 
     for (size_t i = 0; i < opacity.children.size(); ++i)
     {
+        CAPTURE(i);
         const auto& level = opacity.children[i];
 
         REQUIRE((level.label == std::to_wstring((i + 1) * 10) + L"%" && level.radio));
@@ -175,6 +179,7 @@ TEST_CASE("Menu visibility and execution guards protect the last available entry
         for (const auto* label :
              {L"Show Floating Text", L"Show Floating Charts", L"Floating Display Opacity"})
         {
+            CAPTURE(label);
             REQUIRE(present(label) == floating);
         }
 
@@ -262,6 +267,7 @@ TEST_CASE("Taskbar memory menu toggles the current setting", "[unit][menu]")
 
     for (bool visible : {false, true})
     {
+        CAPTURE(visible);
         auto menu = core.BeginOperatorMenu({.taskbarMemoryVisible = visible});
         REQUIRE(menu);
         const auto& items = FindItem(*menu, L"Taskbar Display Content").children;
@@ -283,6 +289,7 @@ TEST_CASE("Administrator menu item requests the opposite of the saved launch mod
 
     for (const bool elevated : {false, true})
     {
+        CAPTURE(elevated);
         auto menu =
             core.BeginOperatorMenu({.startAtSignInEnabled = true, .runAsAdministrator = elevated});
         REQUIRE(menu);
@@ -321,6 +328,7 @@ TEST_CASE("GPU is offered only after a successful probe and can be the only grou
 
     for (bool available : {false, true})
     {
+        CAPTURE(available);
         auto menu = core.BeginOperatorMenu({.taskbarMemoryVisible = false,
                                             .taskbarRatesVisible = !available,
                                             .gpuAvailable = available,

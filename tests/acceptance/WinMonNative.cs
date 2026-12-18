@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
 
 public static class WinMonNative
 {
@@ -213,6 +217,55 @@ public static class WinMonNative
             SetCursorPos(savedCursor.x, savedCursor.y);
         }
         cursorSaved = false;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct NotifyIconIdentifier
+    {
+        public uint size;
+        public IntPtr window;
+        public uint id;
+        public Guid guid;
+    }
+
+    [DllImport("shell32.dll")]
+    static extern int Shell_NotifyIconGetRect(ref NotifyIconIdentifier icon, out Rect bounds);
+
+    public static bool HasTrayIcon(IntPtr sink)
+    {
+        var icon = new NotifyIconIdentifier { size = (uint)Marshal.SizeOf<NotifyIconIdentifier>(),
+                                              window = sink, id = 1 };
+
+        return Shell_NotifyIconGetRect(ref icon, out Rect bounds) >= 0;
+    }
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool OpenProcessToken(SafeProcessHandle process, uint access,
+                                        out SafeAccessTokenHandle token);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool GetTokenInformation(SafeAccessTokenHandle token, int info, out int elevation,
+                                           int length, out int returned);
+
+    public static bool MatchesIdentity(Process process, string sid, bool elevated)
+    {
+        const uint tokenQuery = 8;
+        const int tokenElevation = 20;
+        if (!OpenProcessToken(process.SafeHandle, tokenQuery, out SafeAccessTokenHandle token))
+        {
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+
+        using (token) using (var identity = new WindowsIdentity(token.DangerousGetHandle()))
+        {
+            if (!GetTokenInformation(token, tokenElevation, out int value, sizeof(int),
+                                     out int size))
+            {
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+
+            return size == sizeof(int) && (value != 0) == elevated && identity.User.Value == sid;
+        }
     }
 
     public static void ForgetTestTrayIcon(IntPtr sink)

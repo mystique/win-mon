@@ -132,6 +132,7 @@
   <ItemGroup>
     <ClInclude Include="floating\FloatingRateDisplay.h" />
     <ClInclude Include="floating\FloatingRateRenderer.h" />
+    <ClInclude Include="floating\FloatingGeometry.h" />
     <ClInclude Include="floating\PunctumGlyphs.h" />
     <ClInclude Include="platform\NetworkObservationReader.h" />
     <ClInclude Include="platform\ComApartment.h" />
@@ -139,6 +140,7 @@
   <ItemGroup>
     <ClCompile Include="floating\FloatingRateDisplay.cpp" />
     <ClCompile Include="floating\FloatingRateRenderer.cpp" />
+    <ClCompile Include="floating\FloatingRateDrawing.cpp" />
     <ClCompile Include="platform\NetworkObservationReader.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

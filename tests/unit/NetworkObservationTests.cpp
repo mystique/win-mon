@@ -92,3 +92,44 @@ TEST_CASE("Network observation caches classification and retries failures",
 
     REQUIRE((reads == 6 && observation.snapshots.empty()));
 }
+
+TEST_CASE("Partial connection classification uses the normal cache lifetime",
+          "[unit][network-reader]")
+{
+    using namespace std::chrono_literals;
+    auto now = std::chrono::steady_clock::time_point{};
+    MIB_IF_ROW2 wired{};
+    wired.InterfaceGuid.Data1 = 1;
+    MIB_IF_ROW2 wireless{};
+    wireless.InterfaceGuid.Data1 = 2;
+    ClassicConnectionIds result{true, {wired.InterfaceGuid}};
+
+    NetworkObservationReader::Sources sources;
+    sources.rows = [&] {
+        return std::vector{wired, wireless};
+    };
+    sources.classification = [&] {
+        return result;
+    };
+    sources.now = [&] {
+        return now;
+    };
+    NetworkObservationReader reader(sources);
+
+    const auto first = reader.Read();
+    REQUIRE(first.classicClassificationAvailable);
+    REQUIRE(first.snapshots.size() == 2);
+    CHECK(first.snapshots.front().visibleInClassicConnections);
+    CHECK_FALSE(first.snapshots.back().visibleInClassicConnections);
+
+    result.values.push_back(wireless.InterfaceGuid);
+    for (auto elapsed : {2s, 29s, 30s})
+    {
+        CAPTURE(elapsed.count());
+        now = first.sampledAt + elapsed;
+        const auto observed = reader.Read();
+        REQUIRE(observed.snapshots.size() == 2);
+        CHECK(observed.classicClassificationAvailable);
+        CHECK(observed.snapshots.back().visibleInClassicConnections == (elapsed == 30s));
+    }
+}

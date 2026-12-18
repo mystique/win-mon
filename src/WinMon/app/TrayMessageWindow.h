@@ -48,7 +48,8 @@ private:
     void ChangeTaskbarContextMenu(bool enabled);
     void ChangeFloatingVisibility(bool enabled);
     void ChangeSignIn(bool enabled);
-    void ChangeTaskbarContent(winmon::OperatorActionKind kind);
+    void ChangeTaskbarContent(bool RateStrip::Content::* group, bool visible,
+                              bool (*persist)(bool) noexcept);
     void ChangeTaskbarPosition(bool left);
     void ChangeTaskbarStyle(winmon::TaskbarDisplayStyle style);
     void RequestExit();

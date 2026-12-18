@@ -3,7 +3,7 @@
 
 #pragma once
 #include <Windows.h>
-#include <d2d1.h>
+#include "floating/FloatingGeometry.h"
 #include <wincodec.h>
 #include <wrl/client.h>
 #include <array>
@@ -15,6 +15,18 @@ struct LedReadoutTransition
     std::wstring upload;
     std::wstring download;
     float progress = 1;
+};
+
+/// Animation state for a single frame. Progress values range from zero to one.
+/// A negative water level selects the activity level. The transition is borrowed for one draw.
+struct FloatingFrame final
+{
+    double pulsePhase;
+    float waterLevel;
+    float textProgress;
+    const LedReadoutTransition* transition;
+    float chartProgress;
+    float scrollProgress;
 };
 
 struct VisibilityTransition
@@ -117,13 +129,9 @@ public:
     }
 
     [[nodiscard]] float TargetWaterLevel() const noexcept;
-    /// Progress values are fractions. A negative water level selects the current activity level.
-    /// The transition is borrowed for this draw only. Invalid input or rendering failure returns
-    /// false.
+    /// Returns false on invalid input or drawing failure. DPI must be between 48 and 768.
     bool Render(const std::wstring& upload, const std::wstring& download, UINT dpi,
-                double pulsePhase, float waterLevel, float textProgress,
-                const LedReadoutTransition* transition, float chartProgress,
-                float scrollProgress) noexcept;
+                const FloatingFrame& frame) noexcept;
     double Activity() const noexcept;
     bool HasScrollingTrend() const noexcept;
     /// Updates the body and optional shadow with a shared alpha in [0, 255].
@@ -142,6 +150,23 @@ public:
     static bool IsPositionVisible(RECT body, RECT workArea) noexcept;
 
 private:
+    struct Readouts;
+    double RecentPeak() const noexcept;
+    void EnsureResources();
+    void EnsureTarget(UINT dpi, SIZE size);
+    void CopyPixels(SIZE size, std::vector<DWORD>& pixels);
+    void SetColor(UINT32 rgb, float alpha);
+    void DrawShadow(SIZE size, float right);
+    void BeginBody(float right);
+    void DrawArc(size_t slot, double ratio, bool up, UINT32 rgb);
+    void DrawWater(double pulsePhase, float waterLevel);
+    void DrawCharts(const FloatingFrame& frame, double maximum);
+    void DrawTrend(size_t slot, const floating::TrendCurve& curve, UINT32 rgb,
+                   float scrollProgress);
+    void DrawGrid(float top, float bottom);
+    void BuildTrendPath(size_t slot, const floating::TrendCurve& curve);
+    void DrawReadouts(const Readouts& readouts, float right, const FloatingFrame& frame);
+
     template <class T> using ComPtr = Microsoft::WRL::ComPtr<T>;
     std::array<ComPtr<ID2D1PathGeometry>, 8> paths_;
     std::array<ComPtr<ID2D1LinearGradientBrush>, 3> gradients_;
@@ -164,8 +189,8 @@ private:
     mutable bool pixelsDirty_ = true;
     std::vector<DWORD> bodyPixels_;
     std::vector<DWORD> shadowPixels_;
-    std::array<double, 17> uploadHistory_{};
-    std::array<double, 17> downloadHistory_{};
+    floating::History uploadHistory_{};
+    floating::History downloadHistory_{};
     size_t count_ = 0;
     double upload_ = 0;
     double download_ = 0;

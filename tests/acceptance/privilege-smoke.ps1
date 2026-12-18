@@ -8,6 +8,8 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     throw 'Run this observer from an elevated developer shell in a disposable test account.'
 }
 
+Add-Type -Path (Join-Path $PSScriptRoot 'WinMonNative.cs')
+
 # Only the operator interacts with the application and the UAC desktop.
 $service = New-Object -ComObject Schedule.Service
 $service.Connect()
@@ -64,9 +66,28 @@ function Get-RegistrationState {
         }
     }
 
+    $instance = $instances[0]
+    $processId = $instance.Id
+    try {
+        $expectedElevation = $mode -eq 'elevated'
+        $sid = $identity.User.Value
+        if (-not [WinMonNative]::MatchesIdentity($instance, $sid, $expectedElevation)) {
+            $mode = 'transition'
+        }
+    }
+    catch {
+        if ($instance.HasExited) {
+            return
+        }
+        throw
+    }
+    finally {
+        $instance.Dispose()
+    }
+
     return [pscustomobject]@{
         Mode = $mode
-        ProcessId = $instances[0].Id
+        ProcessId = $processId
     }
 }
 
