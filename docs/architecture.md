@@ -46,6 +46,8 @@ flowchart TD
 | --- | --- | --- |
 | 应用入口 | 创建单实例互斥量，启动消息宿主，退出时释放资源 | [WinMonApp.cpp](../src/WinMon/app/WinMonApp.cpp) |
 | 消息宿主 | 持有核心对象与显示对象；触发采样、打开菜单并响应系统广播 | [TrayMessageWindow.cpp](../src/WinMon/app/TrayMessageWindow.cpp) |
+| 菜单动作 | 分派菜单命令，执行设置变更、回滚和恢复 | [OperatorActions.cpp](../src/WinMon/app/OperatorActions.cpp) |
+| 硬件读数 | 定义 CPU、GPU 读数契约和温度有效期，供采集与显示共用 | [HardwareReadings.h](../src/WinMonCore/HardwareReadings.h) |
 | 核心逻辑 | 计算速率，维护网络选择，生成菜单模型，检查入口状态 | [WinMonCore.cpp](../src/WinMonCore/WinMonCore.cpp) |
 | 网络读取 | 读取系统计数器，缓存经典「网络连接」分类，生成网络快照 | [NetworkObservationReader.cpp](../src/WinMon/platform/NetworkObservationReader.cpp) |
 | CPU 读取 | 使用 Win32 PDH 计数器获取总占用率；托盘启动后在后台线程探测并调用 CPUID SDK | [CpuReader.cpp](../src/WinMon/platform/CpuReader.cpp) |
@@ -79,6 +81,7 @@ CPU 读数开启时，消息宿主调用 `CpuReader::Read()` 采样总占用率�
 - 连接分类有效时，「All」排除不在经典「网络连接」中的接口。
 - 虚拟接口和隧道接口可以单独选择，但不参与「All」汇总。
 - 所选接口断开时保留选择，显示零速率。所选接口从系统中消失时，恢复选择「All」。
+- 枚举失败时沿用现有行为，提交空快照并回到「All」，保留连接分类缓存。空快照参与采样后，下一次成功采样重新建立计数器基线。
 
 采样和右键菜单共用同一个读取器。连接分类正常缓存 30 秒。查询失败时，读取器在 2 秒后重试。接口 GUID 集合变化时，读取器立即刷新分类。分类不可用时，菜单保留枚举到的全部非回环接口。
 
@@ -118,7 +121,7 @@ CPU 读数开启时，消息宿主调用 `CpuReader::Read()` 采样总占用率�
 
 切换内容时，先保存设置，保存成功后再更新显示。启动时没有可显示的组，则本次启用网速并保留已保存的选择。
 
-多数显示设置通过 `OperatorSettingTransaction::Commit()` 修改：
+显示开关、透明度、样式和任务栏位置通过 `OperatorSettingTransaction::Commit()` 修改，执行顺序如下。
 
 1. 应用新的运行状态。
 2. 保存设置。

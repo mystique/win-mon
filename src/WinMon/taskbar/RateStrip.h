@@ -4,8 +4,7 @@
 #pragma once
 #include "WinMonCore.h"
 #include <afxwin.h>
-#include "platform/CpuReader.h"
-#include "platform/NvidiaGpuReader.h"
+#include "HardwareReadings.h"
 #include <UIAutomation.h>
 #include <atlbase.h>
 #include <string>
@@ -85,8 +84,8 @@ public:
         return content_.cpu;
     }
 
-    void SetCpuSample(const CpuSample& sample);
-    void SetGpuSample(std::optional<GpuSample> sample);
+    void SetCpuSample(const winmon::CpuSample& sample);
+    void SetGpuSample(std::optional<winmon::GpuSample> sample);
     void SetMemorySample(const MEMORYSTATUSEX& sample);
     void SetContextMenuOwner(HWND owner, UINT notificationMessage) noexcept;
     void SetContextMenuEnabled(bool enabled) noexcept;

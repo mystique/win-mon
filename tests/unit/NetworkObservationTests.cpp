@@ -37,12 +37,14 @@ TEST_CASE("Network observation caches classification and retries failures",
     REQUIRE((nic.stableId == "42" && nic.friendlyName == L"Ethernet" && nic.up &&
              nic.hardwareInterface && nic.visibleInClassicConnections && nic.inOctets == 100 &&
              nic.outOctets == 200));
+
     now += std::chrono::seconds(29);
     rows->front().InOctets = 500;
     observation = reader.Read();
 
     REQUIRE((reads == 1 && observation.snapshots.front().inOctets == 500 &&
              observation.sampledAt == now));
+
     now += std::chrono::seconds(1);
     static_cast<void>(reader.Read());
 
@@ -55,26 +57,31 @@ TEST_CASE("Network observation caches classification and retries failures",
 
     REQUIRE((reads == 3 && observation.snapshots.size() == 2 &&
              !observation.snapshots.back().visibleInClassicConnections));
+
     std::reverse(rows->begin(), rows->end());
     static_cast<void>(reader.Read());
 
     REQUIRE(reads == 3);
+
     classification = {};
     now += std::chrono::seconds(30);
     observation = reader.Read();
 
     REQUIRE((reads == 4 && !observation.classicClassificationAvailable &&
              observation.snapshots.size() == 2));
+
     now += std::chrono::seconds(1);
     static_cast<void>(reader.Read());
 
     REQUIRE(reads == 4);
+
     classification = {true, {row.InterfaceGuid}};
     now += std::chrono::seconds(1);
     observation = reader.Read();
 
     REQUIRE((reads == 5 && observation.classicClassificationAvailable &&
              observation.snapshots.front().visibleInClassicConnections));
+
     rows.reset();
     observation = reader.Read();
 

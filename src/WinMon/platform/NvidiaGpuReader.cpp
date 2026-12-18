@@ -40,7 +40,7 @@ NvidiaGpuReader::~NvidiaGpuReader()
     }
 }
 
-std::optional<GpuSample> NvidiaGpuReader::Probe()
+std::optional<winmon::GpuSample> NvidiaGpuReader::Probe()
 {
     if (module_)
     {
@@ -90,7 +90,7 @@ std::optional<GpuSample> NvidiaGpuReader::Probe()
     return {};
 }
 
-std::optional<GpuSample> NvidiaGpuReader::Read() const
+std::optional<winmon::GpuSample> NvidiaGpuReader::Read() const
 {
     static_assert(sizeof(Thermal) == 68 && sizeof(Pstates) == 72);
     if (!gpu_)
@@ -106,5 +106,5 @@ std::optional<GpuSample> NvidiaGpuReader::Read() const
         return {};
     }
 
-    return GpuSample{load.domains[0].percentage, temperature.sensors[0].current};
+    return winmon::GpuSample{load.domains[0].percentage, temperature.sensors[0].current};
 }

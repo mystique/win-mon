@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include "HardwareReadings.h"
 #include <windows.h>
 #include <optional>
-
-struct GpuSample
-{
-    unsigned load;
-    unsigned celsius;
-};
 
 class NvidiaGpuReader final
 {
@@ -17,8 +12,8 @@ public:
     NvidiaGpuReader(const NvidiaGpuReader&) = delete;
     NvidiaGpuReader& operator=(const NvidiaGpuReader&) = delete;
     ~NvidiaGpuReader();
-    std::optional<GpuSample> Probe();
-    std::optional<GpuSample> Read() const;
+    std::optional<winmon::GpuSample> Probe();
+    std::optional<winmon::GpuSample> Read() const;
 
     bool Available() const
     {

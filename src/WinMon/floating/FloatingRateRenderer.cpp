@@ -134,7 +134,8 @@ void FloatingRateRenderer::ResetHistory() noexcept
     }
 
     count_ = 0;
-    upload_ = download_ = 0;
+    upload_ = 0;
+    download_ = 0;
     uploadHistory_.fill(0);
     downloadHistory_.fill(0);
     waterLevel_ = 0;
@@ -417,7 +418,8 @@ bool FloatingRateRenderer::Render(const std::wstring& upload, const std::wstring
         if (!stroke_)
         {
             auto properties = D2D1::StrokeStyleProperties();
-            properties.startCap = properties.endCap = D2D1_CAP_STYLE_ROUND;
+            properties.startCap = D2D1_CAP_STYLE_ROUND;
+            properties.endCap = D2D1_CAP_STYLE_ROUND;
             properties.lineJoin = D2D1_LINE_JOIN_ROUND;
             Check(factory_->CreateStrokeStyle(properties, nullptr, 0,
                                               stroke_.ReleaseAndGetAddressOf()));

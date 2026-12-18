@@ -2,6 +2,7 @@
 #include "app/PrivilegeRestart.h"
 #include "platform/LaunchAtLogin.h"
 #include "platform/ProcessIdentity.h"
+#include "platform/ComApartment.h"
 #include "settings/OperatorSettings.h"
 
 #include <atlbase.h>
@@ -241,19 +242,15 @@ RestartResult Restart(bool elevated, HWND owner, const std::function<void()>& re
         launch.lpParameters = arguments.c_str();
         launch.lpDirectory = directory.c_str();
         launch.nShow = SW_SHOWNORMAL;
-        const HRESULT apartment = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-        if (FAILED(apartment) && apartment != RPC_E_CHANGED_MODE)
+        ComApartment apartment;
+        if (!apartment.Ready())
         {
             return RestartResult::Failed;
         }
-        const BOOL launched = ShellExecuteExW(&launch);
-        const DWORD error = launched ? ERROR_SUCCESS : GetLastError();
-        if (SUCCEEDED(apartment))
+
+        if (!ShellExecuteExW(&launch))
         {
-            CoUninitialize();
-        }
-        if (!launched)
-        {
+            const DWORD error = GetLastError();
             return error == ERROR_CANCELLED ? RestartResult::Cancelled : RestartResult::Failed;
         }
         child.Attach(launch.hProcess);

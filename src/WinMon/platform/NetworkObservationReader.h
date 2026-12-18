@@ -16,7 +16,7 @@ struct ClassicConnectionIds final
     std::vector<GUID> values;
 };
 
-// Owns Windows reads and the classification cache used by sampling and menus.
+/// Shares one classification cache across menu reads and periodic samples.
 class NetworkObservationReader final
 {
 public:
@@ -29,6 +29,8 @@ public:
 
     NetworkObservationReader();
     explicit NetworkObservationReader(Sources sources);
+    /// Enumeration failure returns an empty observation without replacing cached topology.
+    /// Classification failure preserves the rows and shortens the retry interval to two seconds.
     [[nodiscard]] winmon::NetworkObservation Read();
 
 private:

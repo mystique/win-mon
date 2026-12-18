@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "platform/AdministratorSignIn.h"
 #include "platform/ProcessIdentity.h"
+#include "platform/ComApartment.h"
 
 #include <windows.h>
 #include <atlbase.h>
@@ -9,27 +10,9 @@
 
 namespace
 {
-struct Apartment final
-{
-    const HRESULT result = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-
-    ~Apartment()
-    {
-        if (SUCCEEDED(result))
-        {
-            CoUninitialize();
-        }
-    }
-
-    bool Ready() const
-    {
-        return SUCCEEDED(result) || result == RPC_E_CHANGED_MODE;
-    }
-};
-
 struct SchedulerConnection final
 {
-    Apartment apartment;
+    ComApartment apartment;
     ATL::CComPtr<ITaskService> service;
     ATL::CComPtr<ITaskFolder> folder;
     std::wstring sid = process::UserSid();

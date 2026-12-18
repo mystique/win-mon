@@ -72,6 +72,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="WinMonCore.h" />
+    <ClInclude Include="HardwareReadings.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="WinMonCore.cpp" />

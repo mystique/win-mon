@@ -100,7 +100,7 @@ void CpuReader::Stop() noexcept
     readRequested_ = false;
 }
 
-CpuSample CpuReader::Read()
+winmon::CpuSample CpuReader::Read()
 {
     const auto load = ReadLoad();
     std::lock_guard lock(mutex_);
@@ -110,12 +110,12 @@ CpuSample CpuReader::Read()
         readyToRead_.notify_one();
     }
 
-    return {load, temperature_.Current(CpuTemperatureState::Clock::now())};
+    return {load, temperature_.Current(winmon::CpuTemperatureState::Clock::now())};
 }
 
 void CpuReader::Run()
 {
-    using Clock = CpuTemperatureState::Clock;
+    using Clock = winmon::CpuTemperatureState::Clock;
     auto nextProbe = Clock::time_point::min();
     bool sdkReady = false;
 

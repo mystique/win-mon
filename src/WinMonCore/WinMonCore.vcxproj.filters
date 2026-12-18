@@ -23,5 +23,8 @@
     <ClInclude Include="WinMonCore.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="HardwareReadings.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

@@ -73,3 +73,15 @@ TEST_CASE("Sign-in registration reports denied writes without changing the entry
         CHECK(autostart::IsEnabled(false));
     }
 }
+
+TEST_CASE("Denied administrator preference writes leave ordinary sign-in disabled",
+          "[integration][registry][sign-in]")
+{
+    test::IsolatedRegistry registry;
+    REQUIRE(settings::SetRunAsAdministrator(false));
+    test::RegistryWriteBlock deny(L"Software\\Win Mon");
+
+    CHECK_FALSE(privilege::SavePreference(true));
+    CHECK_FALSE(settings::IsRunAsAdministrator());
+    CHECK(autostart::Query(false) == false);
+}

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 mk2.app
 
 #include "platform/NetworkObservationReader.h"
+#include "platform/ComApartment.h"
 #include <iphlpapi.h>
 #include <netcon.h>
 #include <wrl/client.h>
@@ -24,51 +25,52 @@ std::optional<std::vector<MIB_IF_ROW2>> ReadRows()
     return std::vector<MIB_IF_ROW2>(table->Table, table->Table + table->NumEntries);
 }
 
-ClassicConnectionIds ReadClassicConnectionIds()
+ClassicConnectionIds EnumerateConnections()
 {
-    const HRESULT initialization = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    const bool shouldUninitialize = SUCCEEDED(initialization);
-    if (FAILED(initialization) && initialization != RPC_E_CHANGED_MODE)
+    Microsoft::WRL::ComPtr<INetConnectionManager> manager;
+    if (FAILED(CoCreateInstance(CLSID_ConnectionManager, nullptr, CLSCTX_LOCAL_SERVER,
+                                IID_PPV_ARGS(&manager))))
     {
         return {};
     }
 
-    ClassicConnectionIds result;
+    Microsoft::WRL::ComPtr<IEnumNetConnection> connections;
+    if (FAILED(manager->EnumConnections(NCME_DEFAULT, &connections)))
     {
-        Microsoft::WRL::ComPtr<INetConnectionManager> manager;
-        if (SUCCEEDED(CoCreateInstance(CLSID_ConnectionManager, nullptr, CLSCTX_LOCAL_SERVER,
-                                       IID_PPV_ARGS(&manager))))
-        {
-            Microsoft::WRL::ComPtr<IEnumNetConnection> connections;
-            if (SUCCEEDED(manager->EnumConnections(NCME_DEFAULT, &connections)))
-            {
-                result.available = true;
-                Microsoft::WRL::ComPtr<INetConnection> connection;
-                ULONG fetched = 0;
-
-                while (connections->Next(1, connection.ReleaseAndGetAddressOf(), &fetched) == S_OK)
-                {
-                    NETCON_PROPERTIES* properties = nullptr;
-                    if (SUCCEEDED(connection->GetProperties(&properties)) && properties != nullptr)
-                    {
-                        result.values.push_back(properties->guidId);
-                        // GetProperties allocates the names and containing structure with the COM
-                        // task allocator.
-                        CoTaskMemFree(properties->pszwName);
-                        CoTaskMemFree(properties->pszwDeviceName);
-                        CoTaskMemFree(properties);
-                    }
-                }
-            }
-        }
+        return {};
     }
 
-    if (shouldUninitialize)
+    ClassicConnectionIds result{true, {}};
+    Microsoft::WRL::ComPtr<INetConnection> connection;
+    ULONG fetched = 0;
+    while (connections->Next(1, connection.ReleaseAndGetAddressOf(), &fetched) == S_OK)
     {
-        CoUninitialize();
+        NETCON_PROPERTIES* properties = nullptr;
+        if (FAILED(connection->GetProperties(&properties)) || !properties)
+        {
+            continue;
+        }
+
+        // Release the COM allocation before growing the vector, which can throw.
+        const GUID id = properties->guidId;
+        CoTaskMemFree(properties->pszwName);
+        CoTaskMemFree(properties->pszwDeviceName);
+        CoTaskMemFree(properties);
+        result.values.push_back(id);
     }
 
     return result;
+}
+
+ClassicConnectionIds ReadClassicConnectionIds()
+{
+    ComApartment apartment;
+    if (!apartment.Ready())
+    {
+        return {};
+    }
+
+    return EnumerateConnections();
 }
 
 bool ContainsConnectionId(const std::vector<GUID>& ids, const GUID& candidate) noexcept
@@ -121,9 +123,8 @@ winmon::NetworkObservation NetworkObservationReader::Read()
         classification_ = sources_.classification();
         observedInterfaces_ = std::move(interfaces);
         hasClassification_ = true;
-        // ponytail: same-GUID classification changes can lag 30s; use notifications if immediate
-        // updates are needed. Retry unavailable shell classification sooner; successful results are
-        // cached between topology changes.
+        // A classification change with unchanged GUIDs can lag one cache interval.
+        // Retry transient shell failures sooner.
         classificationRefreshAt_ =
             sampledAt + std::chrono::seconds(classification_.available ? 30 : 2);
     }

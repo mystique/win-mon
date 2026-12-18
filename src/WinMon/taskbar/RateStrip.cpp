@@ -262,13 +262,13 @@ void RateStrip::SetContentVisible(Content content) noexcept
     }
 }
 
-void RateStrip::SetCpuSample(const CpuSample& sample)
+void RateStrip::SetCpuSample(const winmon::CpuSample& sample)
 {
     cpuLoad_ = (sample.load ? std::to_wstring(*sample.load) : L"--") + L"%";
     cpuTemperature_ = (sample.celsius ? std::to_wstring(*sample.celsius) : L"--") + L"\u00b0C";
 }
 
-void RateStrip::SetGpuSample(std::optional<GpuSample> sample)
+void RateStrip::SetGpuSample(std::optional<winmon::GpuSample> sample)
 {
     gpuLoad_ = (sample ? std::to_wstring(sample->load) : L"--") + L"%";
     gpuTemperature_ = (sample ? std::to_wstring(sample->celsius) : L"--") + L"\u00b0C";

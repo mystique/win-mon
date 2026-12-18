@@ -11,7 +11,6 @@ TEST_CASE("Selecting a NIC excludes other traffic and All restores aggregation",
     core.ObserveNetwork({{a, b}, true, RateSampleAt(1)});
     core.Sample();
     auto menu = core.BeginOperatorMenu({});
-
     REQUIRE(menu.has_value());
 
     core.CompleteOperatorMenu(FindItem(*menu, L"Ethernet").choiceToken);
@@ -22,8 +21,8 @@ TEST_CASE("Selecting a NIC excludes other traffic and All restores aggregation",
     core.ObserveNetwork({{a, b}, true, RateSampleAt(2)});
     const auto selected = core.Sample();
     RequireRate(selected, 2000, 1000);
-    menu = core.BeginOperatorMenu({});
 
+    menu = core.BeginOperatorMenu({});
     REQUIRE(menu.has_value());
 
     core.CompleteOperatorMenu(FindItem(*menu, L"All").choiceToken);
@@ -49,6 +48,7 @@ TEST_CASE("A newly discovered NIC establishes a baseline before contributing tra
          true,
          RateSampleAt(2)});
     RequireRate(core.Sample(), 200, 100);
+
     core.ObserveNetwork(
         {{Nic("a", true, 300, 500, false, true), Nic("b", true, 9001000, 8002000, false, true)},
          true,
@@ -63,7 +63,6 @@ TEST_CASE("A selected disconnected NIC resumes from its latest baseline", "[unit
     core.ObserveNetwork({{nic}, true, RateSampleAt(1)});
     core.Sample();
     auto menu = core.BeginOperatorMenu({});
-
     REQUIRE(menu.has_value());
 
     core.CompleteOperatorMenu(FindItem(*menu, L"Ethernet").choiceToken);
@@ -103,7 +102,6 @@ TEST_CASE("Network selection and sampling share one canonical observation", "[un
     REQUIRE(core.Sample().networkGeneration == 0);
 
     const auto opened = core.BeginOperatorMenu({true, false});
-
     REQUIRE(opened.has_value());
     const auto& down = FindItem(*opened, L"Disconnected");
 
@@ -122,8 +120,8 @@ TEST_CASE("Network selection and sampling share one canonical observation", "[un
     observedDown.outOctets = 3000;
     core.ObserveNetwork({{observedUp, observedDown}, true, RateSampleAt(2.0)});
     RequireRate(core.Sample(), 0.0, 0.0);
-    const auto downMenu = core.BeginOperatorMenu({});
 
+    const auto downMenu = core.BeginOperatorMenu({});
     REQUIRE(downMenu.has_value());
     REQUIRE(FindItem(*downMenu, L"Disconnected").checked);
 
@@ -137,7 +135,6 @@ TEST_CASE("Network selection and sampling share one canonical observation", "[un
     REQUIRE(core.Sample().networkGeneration == 2);
 
     const auto fallbackMenu = core.BeginOperatorMenu({});
-
     REQUIRE(fallbackMenu.has_value());
     REQUIRE(FindItem(*fallbackMenu, L"All").checked);
 
@@ -158,7 +155,6 @@ TEST_CASE("Classification fallback preserves aggregate and selected NIC rates", 
     RequireRate(core.Sample(), 2000.0, 1000.0);
 
     const auto menu = core.BeginOperatorMenu({});
-
     REQUIRE(menu.has_value());
     const auto& internal = FindItem(*menu, L"Internal");
 
@@ -225,7 +221,6 @@ TEST_CASE("A selected virtual NIC reports its own traffic", "[unit][network]")
     RequireRate(core.Sample(), 0.0, 0.0);
 
     const auto menu = core.BeginOperatorMenu({});
-
     REQUIRE(menu.has_value());
     const auto& meta = FindItem(*menu, L"Meta");
     core.CompleteOperatorMenu(meta.choiceToken);
@@ -244,6 +239,7 @@ TEST_CASE("Missing and disconnected networks report zero rates", "[unit][network
     core.ObserveNetwork({{}, false, RateSampleAt(2.0)});
     auto display = core.Sample();
     RequireRate(display, 0.0, 0.0);
+
     core.ObserveNetwork({{Nic("a", false, 20, 30, false, true)}, false, RateSampleAt(3.0)});
     display = core.Sample();
     RequireRate(display, 0.0, 0.0);
@@ -260,6 +256,7 @@ TEST_CASE("Counter rollback and NIC removal do not produce negative rates", "[un
     core.ObserveNetwork({{Nic("a", true, 50, 200, false, true)}, false, RateSampleAt(2.0)});
     auto display = core.Sample();
     RequireRate(display, 100.0, 0.0);
+
     core.ObserveNetwork({{Nic("a", true, 150, 300, false, true)}, false, RateSampleAt(3.0)});
     display = core.Sample();
     RequireRate(display, 100.0, 100.0);
@@ -273,6 +270,7 @@ TEST_CASE("Nonpositive sampling intervals report zero rates", "[unit][network]")
     core.ObserveNetwork({{Nic("a", true, 200, 200, false, true)}, false, RateSampleAt(4.0)});
     auto display = core.Sample();
     RequireRate(display, 0.0, 0.0);
+
     core.ObserveNetwork({{Nic("a", true, 300, 300, false, true)}, false, RateSampleAt(3.0)});
     display = core.Sample();
     RequireRate(display, 0.0, 0.0);

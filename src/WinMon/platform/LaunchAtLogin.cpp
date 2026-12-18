@@ -11,8 +11,7 @@ namespace
 constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t kValueName[] = L"Win Mon";
 
-// RAII wrapper: opens HKCU\Run and closes on destruction.
-// access must be KEY_QUERY_VALUE or KEY_SET_VALUE.
+/// Requests KEY_QUERY_VALUE for inspection and KEY_SET_VALUE for updates.
 struct RunKey final
 {
     explicit RunKey(REGSAM access, bool create) noexcept

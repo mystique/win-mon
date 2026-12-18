@@ -1,4 +1,5 @@
 #include "taskbar/RateStrip.h"
+#include "platform/NvidiaGpuReader.h"
 #include "support/WindowsFixtures.h"
 #include <catch2/catch_test_macros.hpp>
 #include <algorithm>
@@ -23,8 +24,8 @@ TEST_CASE("Taskbar styles narrow the readings without clipping either row",
     RateStrip strip;
     strip.SetContentVisible(allGroups);
     strip.SetRates(L"999.9 G/s", L"888.8 M/s");
-    strip.SetCpuSample(CpuSample{100, 102});
-    strip.SetGpuSample(GpuSample{100, 102});
+    strip.SetCpuSample(winmon::CpuSample{100, 102});
+    strip.SetGpuSample(winmon::GpuSample{100, 102});
     MEMORYSTATUSEX memory{};
     memory.ullTotalPhys = 512ull << 30;
     strip.SetMemorySample(memory);
@@ -412,7 +413,7 @@ TEST_CASE("GPU-only strip updates both rows without needing a network reading",
 
         REQUIRE(strip.RenderToDc(surface.dc, size, false, false));
         const std::vector<DWORD> missing(surface.pixels, surface.pixels + size.cx * size.cy);
-        strip.SetGpuSample(GpuSample{68, 64});
+        strip.SetGpuSample(winmon::GpuSample{68, 64});
 
         REQUIRE(strip.RenderToDc(surface.dc, size, false, false));
 
@@ -453,7 +454,7 @@ TEST_CASE("CPU and GPU taskbar groups draw independent readings", "[integration]
         RateStrip::SizeForDpi(96, gpuAndCpu, 3, winmon::TaskbarDisplayStyle::Standard);
     REQUIRE(size.cx == RateStrip::CpuWidth + RateStrip::GroupGap + RateStrip::GpuWidth);
 
-    strip.SetGpuSample(GpuSample{68, 64});
+    strip.SetGpuSample(winmon::GpuSample{68, 64});
 
     for (bool left : {true, false})
     {
@@ -463,7 +464,7 @@ TEST_CASE("CPU and GPU taskbar groups draw independent readings", "[integration]
 
         REQUIRE(strip.RenderToDc(surface.dc, size, false, false));
         const std::vector<DWORD> missing(surface.pixels, surface.pixels + size.cx * size.cy);
-        strip.SetCpuSample(CpuSample{.load = 100});
+        strip.SetCpuSample(winmon::CpuSample{.load = 100});
 
         REQUIRE(strip.RenderToDc(surface.dc, size, false, false));
         const int lowerRow = size.cx * size.cy / 2;
@@ -471,7 +472,7 @@ TEST_CASE("CPU and GPU taskbar groups draw independent readings", "[integration]
         CHECK_FALSE(std::equal(missing.begin(), missing.begin() + lowerRow, surface.pixels));
         CHECK(std::equal(missing.begin() + lowerRow, missing.end(), surface.pixels + lowerRow));
 
-        strip.SetCpuSample(CpuSample{100, 102});
+        strip.SetCpuSample(winmon::CpuSample{100, 102});
 
         REQUIRE(strip.RenderToDc(surface.dc, size, false, false));
         bool cpuRowsChanged[2]{};

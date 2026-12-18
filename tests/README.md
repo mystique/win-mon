@@ -129,6 +129,18 @@ cmake -S . -B build -A x64 -DWINMON_INTERACTIVE_TESTS=OFF
 4. 关闭管理员选项，确认普通进程接管，计划任务移除，Run 项恢复。
    关闭登录启动并正常退出，确认两类启动注册均已移除。
 
+权限迁移也提供单独的只读观察脚本。它检查进程 ID、当前用户的权限偏好、Run 项、
+计划任务的登录触发器、执行级别和程序路径。脚本只观察状态，菜单操作和 UAC 确认由测试人员完成。
+在独立测试账户的普通桌面启动 Release 构建，关闭管理员和登录启动选项。
+从同一账户的管理员开发者 PowerShell 执行下列命令，按照 CTest 输出逐步操作，
+每步限时 60 秒。此项独立于普通桌面验收，默认关闭。
+
+```powershell
+cmake -S . -B build -A x64 -DWINMON_PRIVILEGE_TESTS=ON
+ctest --test-dir build -C Release -L assisted -V
+cmake -S . -B build -A x64 -DWINMON_PRIVILEGE_TESTS=OFF
+```
+
 ## 视觉取证
 
 执行以下命令生成视觉取证图片：

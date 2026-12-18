@@ -1,5 +1,6 @@
 #include "app/TrayMessageWindow.h"
 #include "settings/OperatorSettings.h"
+#include "platform/LaunchAtLogin.h"
 #include "support/IsolatedRegistry.h"
 #include "support/WindowsFixtures.h"
 #include <shellapi.h>
@@ -164,4 +165,48 @@ TEST_CASE_METHOD(OperatorFixture, "Reopening the floating display restores the s
     REQUIRE(settings::GetFloatingDisplayPosition(saved));
     CHECK(saved.x == point.x);
     CHECK(saved.y == point.y);
+}
+
+TEST_CASE_METHOD(OperatorFixture,
+                 "Sign-in menu actions use the ordinary registration without elevation",
+                 "[acceptance][sign-in]")
+{
+    using Kind = winmon::OperatorActionKind;
+    REQUIRE_FALSE(host.MenuToggles().runAsAdministrator);
+    REQUIRE_FALSE(host.MenuToggles().startAtSignInEnabled);
+
+    host.ExecuteOperatorAction({Kind::EnableStartAtSignIn});
+    CHECK(host.MenuToggles().startAtSignInEnabled);
+    CHECK(autostart::Query(false) == true);
+    CHECK_FALSE(settings::IsRunAsAdministrator());
+
+    host.ExecuteOperatorAction({Kind::DisableStartAtSignIn});
+    CHECK_FALSE(host.MenuToggles().startAtSignInEnabled);
+    CHECK(autostart::Query(false) == false);
+    CHECK_FALSE(settings::IsRunAsAdministrator());
+}
+
+TEST_CASE_METHOD(OperatorFixture, "Hidden taskbar settings preserve the last content group",
+                 "[acceptance][settings]")
+{
+    using Kind = winmon::OperatorActionKind;
+    host.ExecuteOperatorAction({Kind::ShowTaskbarCpu});
+    host.ExecuteOperatorAction({Kind::HideTaskbarMemory});
+    host.ExecuteOperatorAction({Kind::HideTaskbarRates});
+    host.ExecuteOperatorAction({Kind::HideTaskbarCpu});
+
+    const auto live = host.MenuToggles();
+    CHECK(live.cpuVisible);
+    CHECK_FALSE(live.taskbarRatesVisible);
+    CHECK_FALSE(live.taskbarMemoryVisible);
+    CHECK(settings::IsTaskbarCpuVisible());
+    CHECK_FALSE(settings::IsTaskbarRatesVisible());
+    CHECK_FALSE(settings::IsTaskbarMemoryVisible());
+
+    host.ExecuteOperatorAction({Kind::EnableTaskbarContextMenu});
+    REQUIRE(settings::IsTaskbarContextMenuEnabled());
+    test::RegistryWriteBlock deny(L"Software\\Win Mon");
+    host.ExecuteOperatorAction({Kind::DisableTaskbarContextMenu});
+    CHECK(host.MenuToggles().taskbarContextMenuEnabled);
+    CHECK(settings::IsTaskbarContextMenuEnabled());
 }

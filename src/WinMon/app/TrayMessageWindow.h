@@ -10,10 +10,12 @@
 
 #include "taskbar/RateStrip.h"
 #include "floating/FloatingRateDisplay.h"
+#include "platform/CpuReader.h"
+#include "platform/NvidiaGpuReader.h"
 #include "platform/NetworkObservationReader.h"
 #include "WinMonCore.h"
 
-// A hidden top-level window receives shell broadcasts and owns their recovery lifecycle.
+/// A hidden top-level window receives shell broadcasts and owns their recovery lifecycle.
 class TrayMessageWindow final : public CWnd, private winmon::ShellSurface
 {
 public:
@@ -21,7 +23,7 @@ public:
     [[nodiscard]] bool Initialize();
     void Shutdown() noexcept;
     void SetPrivilegeChangeHandler(std::function<void(bool)> handler);
-    // Commands and the live menu model are shared by every operator entry.
+    /// Rechecks current access before applying an action. Call only on the message thread.
     void ExecuteOperatorAction(winmon::OperatorAction action);
     [[nodiscard]] winmon::OperatorMenuToggles MenuToggles() const;
 
@@ -41,6 +43,14 @@ private:
     void MaintainMenuAccess();
 
     [[nodiscard]] winmon::OperatorAction ShowOperatorMenu();
+    void ChangeTaskbarVisibility(bool visible);
+    void ChangeTrayVisibility(bool visible);
+    void ChangeTaskbarContextMenu(bool enabled);
+    void ChangeFloatingVisibility(bool enabled);
+    void ChangeSignIn(bool enabled);
+    void ChangeTaskbarContent(winmon::OperatorActionKind kind);
+    void ChangeTaskbarPosition(bool left);
+    void ChangeTaskbarStyle(winmon::TaskbarDisplayStyle style);
     void RequestExit();
     void SampleRates();
     afx_msg LRESULT OnTrayNotification(WPARAM wParam, LPARAM lParam);

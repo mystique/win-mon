@@ -10,6 +10,8 @@
 class FloatingRateDisplay final : public CWnd
 {
 public:
+    /// Uses signed desktop pixels. A missing or unusable position falls back to the primary
+    /// work area. Returns false if the native layers cannot be created or presented.
     [[nodiscard]] bool ShowFloating(POINT position, bool restorePosition);
 
     [[nodiscard]] bool Refresh() noexcept

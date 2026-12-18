@@ -43,6 +43,7 @@ void ShellLifecycle::OnEnvironmentChanged()
     {
         return;
     }
+
     HandleRateStripState(surface_.RecreateRateStrip());
 }
 
@@ -52,6 +53,7 @@ void ShellLifecycle::OnRateSample()
     {
         return;
     }
+
     HandleRateStripState(surface_.RefreshRateStrip());
 }
 
@@ -61,6 +63,7 @@ void ShellLifecycle::Retry()
     {
         return;
     }
+
     RestoreShellSurface();
 }
 
@@ -85,6 +88,7 @@ void ShellLifecycle::RestoreShellSurface()
         surface_.ScheduleRecovery();
         return;
     }
+
     HandleRateStripState(surface_.RecreateRateStrip());
 }
 
@@ -338,6 +342,7 @@ std::vector<OperatorMenuItem> WinMonCore::BuildOperatorMenu(
     }
     menu.push_back(std::move(monitoredNetwork));
     menu.push_back({.separator = true});
+
     OperatorMenuItem taskbarText;
     taskbarText.label = L"Show Taskbar Text";
     taskbarText.checked = toggles.taskbarTextVisible;
@@ -358,6 +363,7 @@ std::vector<OperatorMenuItem> WinMonCore::BuildOperatorMenu(
         AddChoice(rates, {{rates.checked ? OperatorActionKind::HideTaskbarRates
                                          : OperatorActionKind::ShowTaskbarRates}});
         content.children.push_back(std::move(rates));
+
         OperatorMenuItem cpu;
         cpu.label = L"CPU";
         cpu.checked = toggles.cpuVisible;
@@ -366,6 +372,7 @@ std::vector<OperatorMenuItem> WinMonCore::BuildOperatorMenu(
         cpu.enabled = CanApplyOperatorAction(cpuAction, toggles);
         AddChoice(cpu, {{cpuAction}});
         content.children.push_back(std::move(cpu));
+
         if (toggles.gpuAvailable)
         {
             OperatorMenuItem gpu;
@@ -460,6 +467,7 @@ std::vector<OperatorMenuItem> WinMonCore::BuildOperatorMenu(
                   {{toggles.floatingTextVisible ? OperatorActionKind::HideFloatingText
                                                 : OperatorActionKind::ShowFloatingText}});
         menu.push_back(std::move(floatingText));
+
         OperatorMenuItem floatingCharts;
         floatingCharts.label = L"Show Floating Charts";
         floatingCharts.checked = toggles.floatingChartsVisible;
@@ -467,6 +475,7 @@ std::vector<OperatorMenuItem> WinMonCore::BuildOperatorMenu(
                   {{toggles.floatingChartsVisible ? OperatorActionKind::HideFloatingCharts
                                                   : OperatorActionKind::ShowFloatingCharts}});
         menu.push_back(std::move(floatingCharts));
+
         OperatorMenuItem floatingDisplayOpacity;
         floatingDisplayOpacity.label = L"Floating Display Opacity";
 

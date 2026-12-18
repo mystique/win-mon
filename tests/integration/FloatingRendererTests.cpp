@@ -345,6 +345,7 @@ TEST_CASE_METHOD(RenderFixture, "Independent visibility and alpha work at every 
     REQUIRE((renderer.PixelSize().cx == 54 && renderer.PixelSize().cy == 54));
     REQUIRE((!FloatingRateRenderer::HitTest({50, 5}, 96, 0, 0) &&
              FloatingRateRenderer::HitTest({27, 27}, 96, 0, 0)));
+
     const auto circlePixels = renderer.Pixels();
 
     REQUIRE(renderer.Render(L"999.9 G/s", L"999.9 M/s", 96, 0.3, 0.5, 1, nullptr, 0, 1));

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include "HardwareReadings.h"
 #include <windows.h>
 #include <pdh.h>
 #include <chrono>
@@ -8,53 +9,6 @@
 #include <mutex>
 #include <optional>
 #include <thread>
-
-struct CpuSample
-{
-    std::optional<unsigned> load;
-    std::optional<int> celsius;
-};
-
-class CpuTemperatureState final
-{
-public:
-    using Clock = std::chrono::steady_clock;
-
-    void Record(std::optional<int> celsius, Clock::time_point now) noexcept
-    {
-        if (celsius)
-        {
-            celsius_ = celsius;
-            lastReading_ = now;
-            firstFailure_.reset();
-        }
-        else if (!firstFailure_)
-        {
-            firstFailure_ = now;
-        }
-    }
-
-    std::optional<int> Current(Clock::time_point now) const noexcept
-    {
-        // Expire on the message thread even if the SDK is still sampling.
-        if (!celsius_ || now - lastReading_ > std::chrono::seconds(3))
-        {
-            return {};
-        }
-
-        return celsius_;
-    }
-
-    bool ShouldRestart(Clock::time_point now) const noexcept
-    {
-        return firstFailure_ && now - *firstFailure_ >= std::chrono::seconds(5);
-    }
-
-private:
-    std::optional<int> celsius_;
-    Clock::time_point lastReading_{};
-    std::optional<Clock::time_point> firstFailure_;
-};
 
 class CpuReader final
 {
@@ -64,10 +18,10 @@ public:
     CpuReader& operator=(const CpuReader&) = delete;
     ~CpuReader();
 
-    // The message thread samples load and requests temperature readings from the worker.
     void Start();
     void Stop() noexcept;
-    CpuSample Read();
+    /// Samples load on the message thread and requests the next temperature asynchronously.
+    winmon::CpuSample Read();
 
 private:
     void Run();
@@ -80,7 +34,7 @@ private:
     std::thread worker_;
     std::mutex mutex_;
     std::condition_variable readyToRead_;
-    CpuTemperatureState temperature_;
+    winmon::CpuTemperatureState temperature_;
     bool stopRequested_ = false;
     bool readRequested_ = false;
 

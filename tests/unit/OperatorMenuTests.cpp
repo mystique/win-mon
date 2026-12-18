@@ -12,7 +12,6 @@ TEST_CASE("Taskbar display styles are mutually exclusive", "[unit][menu]")
     for (int i : {1, 2, 0})
     {
         auto menu = core.BeginOperatorMenu(toggles);
-
         REQUIRE(menu.has_value());
         const auto& styles = FindItem(*menu, L"Taskbar Display Style").children;
 
@@ -40,7 +39,6 @@ TEST_CASE("Menu layout and representative action tokens match the operator contr
     WinMonCore core;
     core.ObserveNetwork({{NamedNic("a", L"Alpha", L"A desc", true)}, true});
     auto menu = core.BeginOperatorMenu({false, true, true});
-
     REQUIRE(menu.has_value());
     const std::vector<std::wstring> expectedLabels{L"Monitored Network",
                                                    L"",
@@ -75,8 +73,8 @@ TEST_CASE("Menu layout and representative action tokens match the operator contr
     REQUIRE(FindItem(*menu, L"Show Floating Charts").checked);
     REQUIRE(core.CompleteOperatorMenu(FindItem(*menu, L"Show Floating Charts").choiceToken).kind ==
             OperatorActionKind::HideFloatingCharts);
-    menu = core.BeginOperatorMenu({false, true, true, false, true, false});
 
+    menu = core.BeginOperatorMenu({false, true, true, false, true, false});
     REQUIRE(menu.has_value());
     REQUIRE(!FindItem(*menu, L"Show Floating Charts").checked);
     const auto& opacity = FindItem(*menu, L"Floating Display Opacity");
@@ -91,16 +89,16 @@ TEST_CASE("Menu layout and representative action tokens match the operator contr
         REQUIRE(level.checked == (i == 9));
     }
     REQUIRE(core.CompleteOperatorMenu(opacity.children[3].choiceToken).opacity == 40);
-    menu = core.BeginOperatorMenu({false, true, true, false, true, false, 40});
 
+    menu = core.BeginOperatorMenu({false, true, true, false, true, false, 40});
     REQUIRE(menu.has_value());
     const auto& selectedOpacity = FindItem(*menu, L"Floating Display Opacity");
 
     REQUIRE((selectedOpacity.children[3].checked && !selectedOpacity.children[9].checked));
     REQUIRE(core.CompleteOperatorMenu(selectedOpacity.children[0].choiceToken).kind ==
             OperatorActionKind::SetFloatingDisplayOpacity);
-    menu = core.BeginOperatorMenu({false, true, true, false, true, false, 40});
 
+    menu = core.BeginOperatorMenu({false, true, true, false, true, false, 40});
     REQUIRE(menu.has_value());
     const auto& startAtSignIn = FindItem(*menu, L"Start at Sign-in");
 
@@ -108,7 +106,6 @@ TEST_CASE("Menu layout and representative action tokens match the operator contr
             OperatorActionKind::EnableStartAtSignIn);
 
     menu = core.BeginOperatorMenu({true, true, true});
-
     REQUIRE(menu.has_value());
     const auto& taskbarContextMenu = FindItem(*menu, L"Enable Taskbar Context Menu");
 
@@ -116,7 +113,6 @@ TEST_CASE("Menu layout and representative action tokens match the operator contr
             OperatorActionKind::DisableTaskbarContextMenu);
 
     menu = core.BeginOperatorMenu({false, false, true});
-
     REQUIRE(menu.has_value());
     const auto& floatingDisplay = FindItem(*menu, L"Show Floating Display");
 
@@ -124,24 +120,22 @@ TEST_CASE("Menu layout and representative action tokens match the operator contr
             OperatorActionKind::HideFloatingDisplay);
 
     menu = core.BeginOperatorMenu({.floatingDisplayEnabled = true});
-
     REQUIRE(menu.has_value());
     REQUIRE(core.CompleteOperatorMenu(FindItem(*menu, L"Show Floating Text").choiceToken).kind ==
             OperatorActionKind::HideFloatingText);
-    menu = core.BeginOperatorMenu({false, false, true, false, false});
 
+    menu = core.BeginOperatorMenu({false, false, true, false, false});
     REQUIRE(menu.has_value());
     REQUIRE(!FindItem(*menu, L"Show Floating Text").checked);
     REQUIRE(core.CompleteOperatorMenu(FindItem(*menu, L"Show Floating Text").choiceToken).kind ==
             OperatorActionKind::ShowFloatingText);
-    menu = core.BeginOperatorMenu({});
 
+    menu = core.BeginOperatorMenu({});
     REQUIRE(menu.has_value());
 
     core.CompleteOperatorMenu(0);
 
     menu = core.BeginOperatorMenu({});
-
     REQUIRE(menu.has_value());
     const auto& exit = FindItem(*menu, L"Exit");
 
@@ -167,7 +161,6 @@ TEST_CASE("Menu visibility and execution guards protect the last available entry
                                             .floatingDisplayAvailable = floatingAvailable};
         WinMonCore core;
         auto menu = core.BeginOperatorMenu(toggles);
-
         REQUIRE(menu.has_value());
 
         const auto present = [&](const wchar_t* label) {
@@ -219,22 +212,21 @@ TEST_CASE("Menu visibility and execution guards protect the last available entry
     }
     WinMonCore core;
     auto menu = core.BeginOperatorMenu({});
-
     REQUIRE(menu.has_value());
     REQUIRE(core.CompleteOperatorMenu(FindItem(*menu, L"Show Taskbar Text").choiceToken).kind ==
             OperatorActionKind::HideTaskbarText);
-    menu = core.BeginOperatorMenu({.taskbarContextMenuEnabled = true});
 
+    menu = core.BeginOperatorMenu({.taskbarContextMenuEnabled = true});
     REQUIRE(menu.has_value());
     REQUIRE(core.CompleteOperatorMenu(FindItem(*menu, L"Show Tray Icon").choiceToken).kind ==
             OperatorActionKind::HideTrayIcon);
-    menu = core.BeginOperatorMenu({.taskbarTextVisible = false, .trayIconVisible = false});
 
+    menu = core.BeginOperatorMenu({.taskbarTextVisible = false, .trayIconVisible = false});
     REQUIRE(menu.has_value());
     REQUIRE(core.CompleteOperatorMenu(FindItem(*menu, L"Show Taskbar Text").choiceToken).kind ==
             OperatorActionKind::ShowTaskbarText);
-    menu = core.BeginOperatorMenu({.trayIconVisible = false});
 
+    menu = core.BeginOperatorMenu({.trayIconVisible = false});
     REQUIRE(menu.has_value());
     REQUIRE(core.CompleteOperatorMenu(FindItem(*menu, L"Show Tray Icon").choiceToken).kind ==
             OperatorActionKind::ShowTrayIcon);
@@ -244,7 +236,6 @@ TEST_CASE("Taskbar position menu reflects and selects Left and Right", "[unit][m
 {
     WinMonCore core;
     auto menu = core.BeginOperatorMenu({});
-
     REQUIRE(menu.has_value());
     const auto& position = FindItem(*menu, L"Taskbar Display Position");
 
@@ -255,8 +246,8 @@ TEST_CASE("Taskbar position menu reflects and selects Left and Right", "[unit][m
     REQUIRE((left.radio && !left.checked && right.radio && right.checked));
     REQUIRE(core.CompleteOperatorMenu(left.choiceToken).kind ==
             OperatorActionKind::SetTaskbarDisplayLeft);
-    menu = core.BeginOperatorMenu({false, false, false, true});
 
+    menu = core.BeginOperatorMenu({false, false, false, true});
     REQUIRE(menu.has_value());
     REQUIRE(FindItem(FindItem(*menu, L"Taskbar Display Position").children, L"Left").checked);
     REQUIRE(core.CompleteOperatorMenu(
@@ -272,7 +263,6 @@ TEST_CASE("Taskbar memory menu toggles the current setting", "[unit][menu]")
     for (bool visible : {false, true})
     {
         auto menu = core.BeginOperatorMenu({.taskbarMemoryVisible = visible});
-
         REQUIRE(menu);
         const auto& items = FindItem(*menu, L"Taskbar Display Content").children;
         const auto& memory = FindItem(items, L"Memory");
@@ -361,7 +351,6 @@ TEST_CASE("Taskbar CPU is always selectable and can be the only group", "[unit][
     };
 
     auto menu = core.BeginOperatorMenu(toggles);
-
     REQUIRE(menu);
     const auto& cpu = FindItem(contentFor(menu), L"CPU");
 
@@ -379,7 +368,6 @@ TEST_CASE("Taskbar CPU is always selectable and can be the only group", "[unit][
 
     toggles.gpuVisible = false;
     menu = core.BeginOperatorMenu(toggles);
-
     REQUIRE(menu);
     const auto& cpuOnly = FindItem(contentFor(menu), L"CPU");
 

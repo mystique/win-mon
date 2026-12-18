@@ -25,23 +25,24 @@ TEST_CASE("Enumeration loss resets network selection and sampling together",
     const auto wired = InterfaceRow(1, L"Ethernet");
     const auto wireless = InterfaceRow(2, L"Wi-Fi");
     std::optional<Rows> rows = Rows{wired, wireless};
-    NetworkObservationReader reader({[&] {
-                                         return rows;
-                                     },
-                                     [&] {
-                                         return ClassicConnectionIds{
-                                             true, {wired.InterfaceGuid, wireless.InterfaceGuid}};
-                                     },
-                                     [&] {
-                                         return now;
-                                     }});
+    NetworkObservationReader::Sources sources;
+    sources.rows = [&] {
+        return rows;
+    };
+    sources.classification = [&] {
+        return ClassicConnectionIds{true, {wired.InterfaceGuid, wireless.InterfaceGuid}};
+    };
+    sources.now = [&] {
+        return now;
+    };
+    NetworkObservationReader reader(sources);
+
     winmon::WinMonCore core;
     const winmon::OperatorMenuToggles toggles{};
     core.ObserveNetwork(reader.Read());
     test::RequireRate(core.Sample(), 0, 0);
 
     const auto menu = core.BeginOperatorMenu(toggles);
-
     REQUIRE(menu);
 
     core.CompleteOperatorMenu(test::FindItem(*menu, L"Ethernet").choiceToken);
@@ -78,7 +79,6 @@ TEST_CASE("Enumeration loss resets network selection and sampling together",
     core.ObserveNetwork(reader.Read());
     test::RequireRate(core.Sample(), 0, 0);
     const auto recovered = core.BeginOperatorMenu(toggles);
-
     REQUIRE(recovered);
     CHECK(test::FindItem(*recovered, L"All").checked);
     CHECK_FALSE(test::FindItem(*recovered, L"Ethernet").checked);

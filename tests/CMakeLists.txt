@@ -27,6 +27,7 @@ add_library(WinMonTestWindows STATIC
     ../src/WinMon/floating/FloatingRateDisplay.cpp
     ../src/WinMon/taskbar/RateStrip.cpp
     ../src/WinMon/app/TrayMessageWindow.cpp
+    ../src/WinMon/app/OperatorActions.cpp
     ../src/WinMon/app/PrivilegeRestart.cpp
 )
 target_include_directories(WinMonTestWindows PUBLIC ../src/WinMon)
@@ -80,6 +81,16 @@ if(WINMON_INTERACTIVE_TESTS)
         -Executable "$<TARGET_FILE:WinMon>")
     set_tests_properties(acceptance/ApplicationLifecycle PROPERTIES
         LABELS acceptance TIMEOUT 60 RESOURCE_LOCK winmon_desktop)
+endif()
+
+option(WINMON_PRIVILEGE_TESTS "Observe operator-driven UAC changes in a test account" OFF)
+if(WINMON_PRIVILEGE_TESTS)
+    find_program(WINMON_POWERSHELL NAMES pwsh REQUIRED)
+    add_test(NAME assisted/PrivilegeAndSignIn COMMAND "${WINMON_POWERSHELL}"
+        -NoProfile -NonInteractive -File "${CMAKE_CURRENT_SOURCE_DIR}/acceptance/privilege-smoke.ps1"
+        -Executable "$<TARGET_FILE:WinMon>")
+    set_tests_properties(assisted/PrivilegeAndSignIn PROPERTIES
+        LABELS assisted TIMEOUT 270 RESOURCE_LOCK winmon_desktop)
 endif()
 
 add_executable(WinMonVisualEvidence EXCLUDE_FROM_ALL visual/VisualEvidence.cpp)

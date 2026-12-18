@@ -44,7 +44,7 @@ struct VisibilityStateSnapshot
     bool expandingVisibility = false;
 };
 
-// One concrete offscreen renderer, also used by the layered desktop window.
+/// Owns the drawing surfaces and animation history. Use from one UI thread.
 class FloatingRateRenderer final
 {
 public:
@@ -117,14 +117,19 @@ public:
     }
 
     [[nodiscard]] float TargetWaterLevel() const noexcept;
+    /// Progress values are fractions. A negative water level selects the current activity level.
+    /// The transition is borrowed for this draw only. Invalid input or rendering failure returns
+    /// false.
     bool Render(const std::wstring& upload, const std::wstring& download, UINT dpi,
                 double pulsePhase, float waterLevel, float textProgress,
                 const LedReadoutTransition* transition, float chartProgress,
                 float scrollProgress) noexcept;
     double Activity() const noexcept;
     bool HasScrollingTrend() const noexcept;
+    /// Updates the body and optional shadow with a shared alpha in [0, 255].
     bool Present(HWND window, HWND shadow, BYTE opacity) noexcept;
     void ReleaseTarget() noexcept;
+    /// Borrowed premultiplied pixels are invalidated by the next render or target release.
     const std::vector<DWORD>& Pixels() const;
 
     SIZE PixelSize() const noexcept

@@ -111,6 +111,7 @@
   <ItemGroup>
     <ClCompile Include="platform\LaunchAtLogin.cpp" />
     <ClCompile Include="app\TrayMessageWindow.cpp" />
+    <ClCompile Include="app\OperatorActions.cpp" />
     <ClCompile Include="settings\OperatorSettings.cpp" />
     <ClCompile Include="taskbar\RateStrip.cpp" />
     <ClCompile Include="app\WinMonApp.cpp" />
@@ -133,6 +134,7 @@
     <ClInclude Include="floating\FloatingRateRenderer.h" />
     <ClInclude Include="floating\PunctumGlyphs.h" />
     <ClInclude Include="platform\NetworkObservationReader.h" />
+    <ClInclude Include="platform\ComApartment.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="floating\FloatingRateDisplay.cpp" />

@@ -7,7 +7,8 @@
 
 namespace autostart
 {
-// An empty result means the selected sign-in registration could not be read.
+/// Selects the scheduled task when elevated and the user Run key otherwise.
+/// An empty result means the selected sign-in registration could not be read.
 [[nodiscard]] std::optional<bool> Query(bool elevated);
 [[nodiscard]] bool IsEnabled(bool elevated);
 [[nodiscard]] bool Enable(bool elevated);
