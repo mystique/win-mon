@@ -111,19 +111,21 @@ class OperatorSettingTransaction final
 {
 public:
     template <class ApplyFn, class PersistFn, class RollbackFn>
-    [[nodiscard]] static OperatorSettingOutcome Commit(
-        ApplyFn&& applyLive,
-        PersistFn&& persist,
-        RollbackFn&& rollbackLive)
+    [[nodiscard]] static OperatorSettingOutcome Commit(ApplyFn&& applyLive, PersistFn&& persist,
+                                                       RollbackFn&& rollbackLive)
     {
         if (!applyLive())
-            return rollbackLive()
-                ? OperatorSettingOutcome::LiveApplicationFailed
-                : OperatorSettingOutcome::RecoveryRequired;
-        if (persist()) return OperatorSettingOutcome::Applied;
-        return rollbackLive()
-            ? OperatorSettingOutcome::RolledBack
-            : OperatorSettingOutcome::RecoveryRequired;
+        {
+            return rollbackLive() ? OperatorSettingOutcome::LiveApplicationFailed
+                                  : OperatorSettingOutcome::RecoveryRequired;
+        }
+        if (persist())
+        {
+            return OperatorSettingOutcome::Applied;
+        }
+
+        return rollbackLive() ? OperatorSettingOutcome::RolledBack
+                              : OperatorSettingOutcome::RecoveryRequired;
     }
 };
 
@@ -150,7 +152,8 @@ struct OperatorMenuToggles final
     TaskbarDisplayStyle taskbarDisplayStyle = TaskbarDisplayStyle::Standard;
 };
 
-[[nodiscard]] bool CanApplyOperatorAction(OperatorActionKind action, const OperatorMenuToggles& toggles) noexcept;
+[[nodiscard]] bool CanApplyOperatorAction(OperatorActionKind action,
+                                          const OperatorMenuToggles& toggles) noexcept;
 [[nodiscard]] bool HasConfiguredMenuAccess(const OperatorMenuToggles& toggles) noexcept;
 [[nodiscard]] bool ShouldShowTrayIcon(const OperatorMenuToggles& toggles) noexcept;
 
@@ -167,6 +170,7 @@ struct NicSnapshot final
     std::uint64_t inOctets = 0;
     std::uint64_t outOctets = 0;
 };
+
 struct NetworkObservation final
 {
     std::vector<NicSnapshot> snapshots;
@@ -202,7 +206,7 @@ public:
     void ObserveNetwork(NetworkObservation observation);
     RateDisplay Sample();
     std::optional<std::vector<OperatorMenuItem>> BeginOperatorMenu(
-        const OperatorMenuToggles& toggles = {});
+        const OperatorMenuToggles& toggles);
     OperatorAction CompleteOperatorMenu(std::uint32_t choiceToken) noexcept;
     void CancelOperatorMenu() noexcept;
     static std::wstring FormatRate(double bytesPerSecond);
@@ -215,21 +219,22 @@ private:
         std::uint64_t inOctets = 0;
         std::uint64_t outOctets = 0;
     };
-    RateDisplay SampleObserved(
-        const std::vector<NicSnapshot>& snapshots,
-        std::chrono::steady_clock::time_point sampledAt);
-    std::vector<OperatorMenuItem> BuildOperatorMenu(
-        const std::vector<NicSnapshot>& snapshots,
-        const OperatorMenuToggles& toggles);
+
+    RateDisplay SampleObserved(const std::vector<NicSnapshot>& snapshots,
+                               std::chrono::steady_clock::time_point sampledAt);
+    std::vector<OperatorMenuItem> BuildOperatorMenu(const std::vector<NicSnapshot>& snapshots,
+                                                    const OperatorMenuToggles& toggles);
     void SelectAll() noexcept;
     void SelectNic(const std::string& stableId) noexcept;
     static std::wstring DisplayName(const NicSnapshot& snapshot);
+
     struct PendingMenuChoice final
     {
         OperatorAction action;
         std::string selectedNicId;
         bool selectAll = false;
     };
+
     void AddChoice(OperatorMenuItem& item, PendingMenuChoice choice);
     std::vector<PreviousSample> previous_;
     std::chrono::steady_clock::time_point previousTime_{};

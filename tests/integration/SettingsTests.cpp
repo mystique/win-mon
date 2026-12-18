@@ -5,6 +5,7 @@
 namespace
 {
 constexpr auto productKey = L"Software\\Win Mon";
+
 struct BooleanSetting
 {
     const wchar_t* name;
@@ -12,32 +13,44 @@ struct BooleanSetting
     bool (*read)() noexcept;
     bool (*write)(bool) noexcept;
 };
+
 const BooleanSetting flags[]{
     {L"RunAsAdministrator", false, settings::IsRunAsAdministrator, settings::SetRunAsAdministrator},
-    {L"TaskbarRatesVisible", true, settings::IsTaskbarRatesVisible, settings::SetTaskbarRatesVisible},
+    {L"TaskbarRatesVisible", true, settings::IsTaskbarRatesVisible,
+     settings::SetTaskbarRatesVisible},
     {L"TaskbarCpuVisible", false, settings::IsTaskbarCpuVisible, settings::SetTaskbarCpuVisible},
-    {L"TaskbarMemoryVisible", true, settings::IsTaskbarMemoryVisible, settings::SetTaskbarMemoryVisible},
+    {L"TaskbarMemoryVisible", true, settings::IsTaskbarMemoryVisible,
+     settings::SetTaskbarMemoryVisible},
     {L"TaskbarTextVisible", true, settings::IsTaskbarTextVisible, settings::SetTaskbarTextVisible},
     {L"TrayIconVisible", true, settings::IsTrayIconVisible, settings::SetTrayIconVisible},
     {L"TaskbarContextMenuEnabled", false, settings::IsTaskbarContextMenuEnabled,
      settings::SetTaskbarContextMenuEnabled},
-    {L"FloatingDisplayVisible", false, settings::IsFloatingDisplayEnabled, settings::SetFloatingDisplayEnabled},
-    {L"FloatingTextVisible", true, settings::IsFloatingTextVisible, settings::SetFloatingTextVisible},
-    {L"FloatingChartsVisible", true, settings::AreFloatingChartsVisible, settings::SetFloatingChartsVisible},
-    {L"TaskbarDisplayPosition", false, settings::IsTaskbarDisplayOnLeft, settings::SetTaskbarDisplayOnLeft}};
+    {L"FloatingDisplayVisible", false, settings::IsFloatingDisplayEnabled,
+     settings::SetFloatingDisplayEnabled},
+    {L"FloatingTextVisible", true, settings::IsFloatingTextVisible,
+     settings::SetFloatingTextVisible},
+    {L"FloatingChartsVisible", true, settings::AreFloatingChartsVisible,
+     settings::SetFloatingChartsVisible},
+    {L"TaskbarDisplayPosition", false, settings::IsTaskbarDisplayOnLeft,
+     settings::SetTaskbarDisplayOnLeft}};
 } // namespace
 
-TEST_CASE("Taskbar display style survives startup and ignores invalid values", "[integration][registry]")
+TEST_CASE("Taskbar display style survives startup and ignores invalid values",
+          "[integration][registry]")
 {
     using winmon::TaskbarDisplayStyle;
     test::IsolatedRegistry registry;
+
     REQUIRE(settings::GetTaskbarDisplayStyle() == TaskbarDisplayStyle::Standard);
-    for (auto style : {TaskbarDisplayStyle::Compact, TaskbarDisplayStyle::Condensed, TaskbarDisplayStyle::Standard})
+
+    for (auto style : {TaskbarDisplayStyle::Compact, TaskbarDisplayStyle::Condensed,
+                       TaskbarDisplayStyle::Standard})
     {
         REQUIRE(settings::SetTaskbarDisplayStyle(style));
-        CHECK(settings::LoadStartupToggles().taskbarDisplayStyle == style);
+        CHECK(settings::LoadStartupToggles(false).taskbarDisplayStyle == style);
     }
     test::WriteDword(L"TaskbarDisplayStyle", 3);
+
     CHECK(settings::GetTaskbarDisplayStyle() == TaskbarDisplayStyle::Standard);
 }
 
@@ -47,7 +60,9 @@ TEST_CASE("Boolean settings persist and reject invalid registry data", "[integra
     CAPTURE(index);
     test::IsolatedRegistry registry;
     const auto& setting = flags[index];
+
     CHECK(setting.read() == setting.defaultValue);
+
     for (bool value : {false, true})
     {
         CAPTURE(value);
@@ -57,30 +72,40 @@ TEST_CASE("Boolean settings persist and reject invalid registry data", "[integra
     for (DWORD value : {2u, 0xffffffffu})
     {
         test::WriteDword(setting.name, value);
+
         CHECK(setting.read() == setting.defaultValue);
     }
+
     const wchar_t text[] = L"1";
     test::WriteValue(productKey, setting.name, REG_SZ, text, sizeof(text));
+
     CHECK(setting.read() == setting.defaultValue);
     const BYTE shortValue = 1;
     test::WriteValue(productKey, setting.name, REG_DWORD, &shortValue, sizeof(shortValue));
+
     CHECK(setting.read() == setting.defaultValue);
 }
 
-TEST_CASE("Startup repairs only configurations with no menu entry", "[integration][registry][access]")
+TEST_CASE("Startup repairs only configurations with no menu entry",
+          "[integration][registry][access]")
 {
     test::IsolatedRegistry registry;
+
     for (unsigned mask = 0; mask < 16; ++mask)
     {
         CAPTURE(mask);
-        const bool tray = (mask & 1) != 0, floating = (mask & 2) != 0;
-        const bool text = (mask & 4) != 0, context = (mask & 8) != 0;
+        const bool tray = (mask & 1) != 0;
+        const bool floating = (mask & 2) != 0;
+        const bool text = (mask & 4) != 0;
+        const bool context = (mask & 8) != 0;
+
         REQUIRE(settings::SetTrayIconVisible(tray));
         REQUIRE(settings::SetFloatingDisplayEnabled(floating));
         REQUIRE(settings::SetTaskbarTextVisible(text));
         REQUIRE(settings::SetTaskbarContextMenuEnabled(context));
         const bool repair = !tray && !floating && !(text && context);
-        const auto toggles = settings::LoadStartupToggles();
+        const auto toggles = settings::LoadStartupToggles(false);
+
         CHECK(toggles.trayIconVisible == (tray || repair));
         CHECK(toggles.floatingDisplayEnabled == (floating || repair));
         CHECK(toggles.taskbarTextVisible == text);
@@ -90,15 +115,20 @@ TEST_CASE("Startup repairs only configurations with no menu entry", "[integratio
     }
 }
 
-TEST_CASE("Startup retains live recovery choices when registry writes are denied", "[integration][registry][access]")
+TEST_CASE("Startup retains live recovery choices when registry writes are denied",
+          "[integration][registry][access]")
 {
     test::IsolatedRegistry registry;
+
     REQUIRE(settings::SetTrayIconVisible(false));
     REQUIRE(settings::SetFloatingDisplayEnabled(false));
     REQUIRE(settings::SetTaskbarTextVisible(false));
     test::RegistryWriteBlock deny(productKey);
+
     REQUIRE_FALSE(settings::SetTrayIconVisible(true));
-    const auto toggles = settings::LoadStartupToggles();
+
+    const auto toggles = settings::LoadStartupToggles(false);
+
     CHECK(toggles.trayIconVisible);
     CHECK(toggles.floatingDisplayEnabled);
     CHECK_FALSE(toggles.taskbarTextVisible);
@@ -110,15 +140,18 @@ TEST_CASE("Floating position validates binary type and length", "[integration][r
 {
     test::IsolatedRegistry registry;
     POINT position{};
+
     CHECK_FALSE(settings::GetFloatingDisplayPosition(position));
     REQUIRE(settings::SetFloatingDisplayPosition({-120, 240}));
     REQUIRE(settings::GetFloatingDisplayPosition(position));
     CHECK(position.x == -120);
     CHECK(position.y == 240);
     const DWORD invalid = 1;
+
     for (DWORD type : {REG_DWORD, REG_BINARY})
     {
         test::WriteValue(productKey, L"FloatingDisplayPosition", type, &invalid, sizeof(invalid));
+
         CHECK_FALSE(settings::GetFloatingDisplayPosition(position));
     }
 }
@@ -126,34 +159,45 @@ TEST_CASE("Floating position validates binary type and length", "[integration][r
 TEST_CASE("Opacity validates writes and normalizes legacy values", "[integration][registry]")
 {
     test::IsolatedRegistry registry;
+
     CHECK(settings::GetFloatingDisplayOpacity() == 100);
+
     for (int value : {10, 40, 100})
     {
         REQUIRE(settings::SetFloatingDisplayOpacity(value));
         CHECK(settings::GetFloatingDisplayOpacity() == value);
     }
     for (int value : {0, 101, 45})
+    {
         CHECK_FALSE(settings::SetFloatingDisplayOpacity(value));
+    }
     test::WriteDword(L"FloatingDisplayOpacity", 45);
+
     CHECK(settings::GetFloatingDisplayOpacity() == 50);
+
     for (DWORD value : {0u, 9u, 101u, 0xffffffffu})
     {
         test::WriteDword(L"FloatingDisplayOpacity", value);
+
         CHECK(settings::GetFloatingDisplayOpacity() == 100);
     }
+
     const wchar_t wrongType[] = L"40";
     test::WriteValue(productKey, L"FloatingDisplayOpacity", REG_SZ, wrongType, sizeof(wrongType));
+
     CHECK(settings::GetFloatingDisplayOpacity() == 100);
 }
 
 TEST_CASE("Theme follows the isolated Windows preference", "[integration][registry]")
 {
     test::IsolatedRegistry registry;
+
     CHECK_FALSE(settings::IsLightTheme());
+
     for (DWORD value : {1u, 0u})
     {
-        test::WriteValue(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme",
-                         REG_DWORD, &value, sizeof(value));
+        test::WriteValue(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                         L"AppsUseLightTheme", REG_DWORD, &value, sizeof(value));
         CHECK(settings::IsLightTheme() == (value != 0));
     }
 }
@@ -161,14 +205,19 @@ TEST_CASE("Theme follows the isolated Windows preference", "[integration][regist
 TEST_CASE("GPU-only preferences survive an unavailable driver", "[integration][registry]")
 {
     test::IsolatedRegistry registry;
+
     CHECK_FALSE(settings::LoadStartupToggles(true).gpuVisible);
     REQUIRE(settings::SetTaskbarGpuVisible(true));
     REQUIRE(settings::SetTaskbarRatesVisible(false));
     REQUIRE(settings::SetTaskbarMemoryVisible(false));
+
     const auto fallback = settings::LoadStartupToggles(false);
+
     CHECK(fallback.taskbarRatesVisible);
     CHECK_FALSE(fallback.gpuVisible);
+
     const auto restored = settings::LoadStartupToggles(true);
+
     CHECK_FALSE(restored.taskbarRatesVisible);
     CHECK(restored.gpuVisible);
 }
@@ -176,11 +225,14 @@ TEST_CASE("GPU-only preferences survive an unavailable driver", "[integration][r
 TEST_CASE("CPU-only preferences apply at startup", "[integration][registry]")
 {
     test::IsolatedRegistry registry;
-    CHECK_FALSE(settings::LoadStartupToggles().cpuVisible);
+
+    CHECK_FALSE(settings::LoadStartupToggles(false).cpuVisible);
     REQUIRE(settings::SetTaskbarCpuVisible(true));
     REQUIRE(settings::SetTaskbarRatesVisible(false));
     REQUIRE(settings::SetTaskbarMemoryVisible(false));
-    const auto restored = settings::LoadStartupToggles();
+
+    const auto restored = settings::LoadStartupToggles(false);
+
     CHECK_FALSE(restored.taskbarRatesVisible);
     CHECK(restored.cpuVisible);
 }

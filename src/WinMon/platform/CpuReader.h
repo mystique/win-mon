@@ -37,7 +37,11 @@ public:
     std::optional<int> Current(Clock::time_point now) const noexcept
     {
         // Expire on the message thread even if the SDK is still sampling.
-        if (!celsius_ || now - lastReading_ > std::chrono::seconds(3)) return {};
+        if (!celsius_ || now - lastReading_ > std::chrono::seconds(3))
+        {
+            return {};
+        }
+
         return celsius_;
     }
 

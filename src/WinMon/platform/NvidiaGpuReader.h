@@ -19,7 +19,11 @@ public:
     ~NvidiaGpuReader();
     std::optional<GpuSample> Probe();
     std::optional<GpuSample> Read() const;
-    bool Available() const { return gpu_ != nullptr; }
+
+    bool Available() const
+    {
+        return gpu_ != nullptr;
+    }
 
 private:
     struct Thermal;

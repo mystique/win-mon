@@ -1,0 +1,7 @@
+Checks: >
+  -*,
+  fuchsia-default-arguments-declarations,
+  readability-isolate-declaration,
+  readability-avoid-nested-conditional-operator
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*[\\/](WinMonCore|WinMon|support)[\\/].*\.h$'

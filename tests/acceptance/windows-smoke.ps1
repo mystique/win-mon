@@ -126,7 +126,8 @@ try {
         }
         $key.SetValue('FloatingDisplayOpacity', 100, [Microsoft.Win32.RegistryValueKind]::DWord)
         [byte[]]$point = [BitConverter]::GetBytes(100) + [BitConverter]::GetBytes(120)
-        $key.SetValue('FloatingDisplayPosition', $point, [Microsoft.Win32.RegistryValueKind]::Binary)
+        $binary = [Microsoft.Win32.RegistryValueKind]::Binary
+        $key.SetValue('FloatingDisplayPosition', $point, $binary)
     } finally {
         $key.Dispose()
     }
@@ -158,7 +159,8 @@ try {
     [WinMonNative]::ForgetTestTrayIcon($sink)
     [WinMonNative]::SendAndWait($sink, [WinMonNative]::RegisterWindowMessage('TaskbarCreated'))
     $recovered = [WinMonNative]::Strips([uint32]$process.Id)
-    if ($recovered.Count -ne 1 -or [WinMonNative]::GetProp($recovered[0], $probe) -ne [IntPtr]::Zero -or
+    if ($recovered.Count -ne 1 -or
+        [WinMonNative]::GetProp($recovered[0], $probe) -ne [IntPtr]::Zero -or
         -not [WinMonNative]::IsWindowVisible($recovered[0])) {
         throw 'Shell recovery did not recreate a usable strip'
     }

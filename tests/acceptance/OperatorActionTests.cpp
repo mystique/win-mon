@@ -20,11 +20,13 @@ public:
             FAIL("Desktop host initialization failed");
         }
     }
+
     ~OperatorFixture()
     {
         host.Shutdown();
         test::DispatchMessages();
     }
+
     HWND body() const
     {
         HWND found = nullptr;
@@ -33,18 +35,21 @@ public:
                 DWORD process = 0;
                 GetWindowThreadProcessId(window, &process);
                 const auto style = GetWindowLongPtrW(window, GWL_EXSTYLE);
-                if (process == GetCurrentProcessId() && (style & WS_EX_LAYERED) && !(style & WS_EX_TRANSPARENT) &&
-                    ::GetWindow(window, GW_OWNER))
+                if (process == GetCurrentProcessId() && (style & WS_EX_LAYERED) &&
+                    !(style & WS_EX_TRANSPARENT) && ::GetWindow(window, GW_OWNER))
                 {
                     *reinterpret_cast<HWND*>(parameter) = window;
                     return FALSE;
                 }
+
                 return TRUE;
             },
             reinterpret_cast<LPARAM>(&found));
         REQUIRE(found != nullptr);
+
         return found;
     }
+
     bool HasTrayIcon() const
     {
         NOTIFYICONIDENTIFIER icon{sizeof(icon)};
@@ -53,12 +58,14 @@ public:
         RECT bounds{};
         return SUCCEEDED(Shell_NotifyIconGetRect(&icon, &bounds));
     }
+
     test::IsolatedRegistry registry;
     TrayMessageWindow host;
 };
 } // namespace
 
-TEST_CASE_METHOD(OperatorFixture, "Floating menu commands roll back actual windows when persistence fails",
+TEST_CASE_METHOD(OperatorFixture,
+                 "Floating menu commands roll back actual windows when persistence fails",
                  "[acceptance][settings]")
 {
     const auto window = body();
@@ -66,13 +73,21 @@ TEST_CASE_METHOD(OperatorFixture, "Floating menu commands roll back actual windo
     const auto before = test::Width(window);
     test::RegistryWriteBlock deny(L"Software\\Win Mon");
     host.ExecuteOperatorAction({winmon::OperatorActionKind::HideFloatingText});
+
     CHECK(host.MenuToggles().floatingTextVisible);
     CHECK(settings::IsFloatingTextVisible());
-    REQUIRE(test::PumpUntil([&] { return test::Width(window) == before && test::Width(shadow) == before; }));
+    REQUIRE(test::PumpUntil(
+        [&] {
+            return test::Width(window) == before && test::Width(shadow) == before;
+        },
+        2000));
     host.ExecuteOperatorAction({winmon::OperatorActionKind::HideFloatingCharts});
+
     CHECK(host.MenuToggles().floatingChartsVisible);
     CHECK(settings::AreFloatingChartsVisible());
+
     host.ExecuteOperatorAction({winmon::OperatorActionKind::SetFloatingDisplayOpacity, 40});
+
     CHECK(host.MenuToggles().floatingDisplayOpacity == 100);
     CHECK(settings::GetFloatingDisplayOpacity() == 100);
 }
@@ -98,14 +113,18 @@ TEST_CASE_METHOD(OperatorFixture, "Temporary tray fallback preserves the saved h
                  "[acceptance][access]")
 {
     host.ExecuteOperatorAction({winmon::OperatorActionKind::HideTrayIcon});
+
     REQUIRE_FALSE(settings::IsTrayIconVisible());
     REQUIRE_FALSE(HasTrayIcon());
     ::ShowWindow(body(), SW_HIDE);
     host.SendMessageW(WM_THEMECHANGED);
+
     CHECK(HasTrayIcon());
     CHECK_FALSE(settings::IsTrayIconVisible());
     CHECK_FALSE(host.MenuToggles().trayIconVisible);
+
     host.ExecuteOperatorAction({winmon::OperatorActionKind::ShowFloatingDisplay});
+
     CHECK(host.MenuToggles().floatingDisplayAvailable);
     CHECK_FALSE(HasTrayIcon());
     CHECK_FALSE(settings::IsTrayIconVisible());
@@ -116,6 +135,7 @@ TEST_CASE_METHOD(OperatorFixture, "Commands reject closing the last currently av
 {
     host.ExecuteOperatorAction({winmon::OperatorActionKind::HideTrayIcon});
     host.ExecuteOperatorAction({winmon::OperatorActionKind::HideFloatingDisplay});
+
     CHECK(host.MenuToggles().floatingDisplayAvailable);
     CHECK(settings::IsFloatingDisplayEnabled());
 }
@@ -126,16 +146,21 @@ TEST_CASE_METHOD(OperatorFixture, "Reopening the floating display restores the s
     const auto bounds = test::WindowBounds(body());
     const POINT point{bounds.left - 8, bounds.top + 8};
     host.ExecuteOperatorAction({winmon::OperatorActionKind::HideFloatingDisplay});
+
     REQUIRE_FALSE(host.MenuToggles().floatingDisplayAvailable);
     REQUIRE(settings::SetFloatingDisplayPosition(point));
 
     host.ExecuteOperatorAction({winmon::OperatorActionKind::ShowFloatingDisplay});
+
     REQUIRE(host.MenuToggles().floatingDisplayAvailable);
+
     const auto restored = test::WindowBounds(body());
+
     CHECK(restored.left == point.x);
     CHECK(restored.top == point.y);
 
     POINT saved{};
+
     REQUIRE(settings::GetFloatingDisplayPosition(saved));
     CHECK(saved.x == point.x);
     CHECK(saved.y == point.y);

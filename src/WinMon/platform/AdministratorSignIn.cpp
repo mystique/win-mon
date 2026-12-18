@@ -12,6 +12,7 @@ namespace
 struct Apartment final
 {
     const HRESULT result = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
     ~Apartment()
     {
         if (SUCCEEDED(result))
@@ -19,7 +20,11 @@ struct Apartment final
             CoUninitialize();
         }
     }
-    bool Ready() const { return SUCCEEDED(result) || result == RPC_E_CHANGED_MODE; }
+
+    bool Ready() const
+    {
+        return SUCCEEDED(result) || result == RPC_E_CHANGED_MODE;
+    }
 };
 
 struct SchedulerConnection final
@@ -34,9 +39,9 @@ struct SchedulerConnection final
     {
         const ATL::CComVariant empty;
         return !sid.empty() && name && apartment.Ready() &&
-            SUCCEEDED(service.CoCreateInstance(CLSID_TaskScheduler)) &&
-            SUCCEEDED(service->Connect(empty, empty, empty, empty)) &&
-            SUCCEEDED(service->GetFolder(ATL::CComBSTR(L"\\"), &folder));
+               SUCCEEDED(service.CoCreateInstance(CLSID_TaskScheduler)) &&
+               SUCCEEDED(service->Connect(empty, empty, empty, empty)) &&
+               SUCCEEDED(service->GetFolder(ATL::CComBSTR(L"\\"), &folder));
     }
 };
 
@@ -66,6 +71,7 @@ std::optional<bool> Query()
     {
         return {};
     }
+
     return enabled == VARIANT_TRUE;
 }
 
@@ -94,8 +100,7 @@ bool Enable()
     ATL::CComPtr<IActionCollection> actions;
     ATL::CComPtr<IAction> action;
     if (FAILED(scheduler.service->NewTask(0, &definition)) ||
-        FAILED(definition->get_Principal(&principal)) ||
-        FAILED(principal->put_UserId(user)) ||
+        FAILED(definition->get_Principal(&principal)) || FAILED(principal->put_UserId(user)) ||
         FAILED(principal->put_LogonType(TASK_LOGON_INTERACTIVE_TOKEN)) ||
         FAILED(principal->put_RunLevel(TASK_RUNLEVEL_HIGHEST)) ||
         FAILED(definition->get_Settings(&settings)) ||
@@ -125,8 +130,9 @@ bool Enable()
     const ATL::CComVariant userId(scheduler.sid.c_str());
     const ATL::CComVariant empty;
     ATL::CComPtr<IRegisteredTask> registered;
-    return SUCCEEDED(scheduler.folder->RegisterTaskDefinition(scheduler.name, definition,
-        TASK_CREATE_OR_UPDATE, userId, empty, TASK_LOGON_INTERACTIVE_TOKEN, empty, &registered));
+    return SUCCEEDED(scheduler.folder->RegisterTaskDefinition(
+        scheduler.name, definition, TASK_CREATE_OR_UPDATE, userId, empty,
+        TASK_LOGON_INTERACTIVE_TOKEN, empty, &registered));
 }
 
 bool Disable()
@@ -137,6 +143,7 @@ bool Disable()
         return false;
     }
     const HRESULT result = scheduler.folder->DeleteTask(scheduler.name, 0);
+
     return SUCCEEDED(result) || MissingTask(result);
 }
 }

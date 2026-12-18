@@ -1,0 +1,39 @@
+BasedOnStyle: Microsoft
+ColumnLimit: 100
+IndentWidth: 4
+AccessModifierOffset: -4
+NamespaceIndentation: None
+IndentCaseLabels: false
+PointerAlignment: Left
+SortIncludes: Never
+FixNamespaceComments: false
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortBlocksOnASingleLine: Never
+AllowShortLambdasOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+InsertBraces: true
+MaxEmptyLinesToKeep: 1
+SeparateDefinitionBlocks: Always
+BreakStringLiterals: false
+StatementMacros:
+  - BEGIN_MESSAGE_MAP
+  - DECLARE_MESSAGE_MAP
+  - END_MESSAGE_MAP
+  - ON_MESSAGE
+  - ON_REGISTERED_MESSAGE
+  - ON_WM_DISPLAYCHANGE
+  - ON_WM_ERASEBKGND
+  - ON_WM_EXITSIZEMOVE
+  - ON_WM_LBUTTONDBLCLK
+  - ON_WM_LBUTTONDOWN
+  - ON_WM_MOUSEACTIVATE
+  - ON_WM_MOVING
+  - ON_WM_NCHITTEST
+  - ON_WM_PAINT
+  - ON_WM_RBUTTONUP
+  - ON_WM_SETTINGCHANGE
+  - ON_WM_SHOWWINDOW
+  - ON_WM_THEMECHANGED
+  - ON_WM_TIMER
+  - ON_WM_WINDOWPOSCHANGED

@@ -74,11 +74,25 @@ ctest --test-dir build -C Release -N
 
 首次配置必须连通 Catch2 源码下载地址。后续构建复用 `build/_deps`。离线环境可以传入 `-DFETCHCONTENT_SOURCE_DIR_CATCH2=<已解压的同版本源码目录>`。传入 `-DBUILD_TESTING=OFF` 时，CMake 不下载测试依赖。
 
+## 静态检查
+
+使用已安装的 LLVM 工具运行下列 CMake 目标。CI 在 Release 构建前执行这两项检查。
+本地开发验证使用 clang-format 22.1.3、23.1.0 和 clang-tidy 23.1.0。
+首次配置时需要能在 PATH 中找到相应工具，普通编译不需要 LLVM。
+
+```powershell
+cmake --build build --config Release --target check-format check-tidy
+```
+
+格式检查涵盖手写 C++、头文件和验收用 C# 代码，排除 Punctum 字形数据。
+clang-tidy 检查内部默认实参、多变量声明和嵌套条件表达式。
+网络集成用例在系统枚举接口处注入失败及空列表，通过真实读取器、菜单和采样验证回退与恢复。
+
 ## 桌面验收
 
 在普通权限的交互式 Windows 11 桌面上执行：
 
-1. 退出正在运行的 Win Mon。
+1. 退出正在运行的 Win Mon。完整进程验收需要至少一个可选择的网络，主屏工作区须容纳起点为 (100, 120) 的悬浮窗。
 2. 启用桌面验收并构建测试：
 
 ```powershell
@@ -98,6 +112,22 @@ ctest --test-dir build -C Release -L acceptance --output-on-failure
 ```powershell
 cmake -S . -B build -A x64 -DWINMON_INTERACTIVE_TESTS=OFF
 ```
+
+进程验收会通过原生菜单切换网络，检查 Shell 恢复前后的选择和悬浮窗位置，
+并在重新启动后检查任务栏和悬浮窗位置。该验收会临时使用普通权限启动设置。
+
+### 需要人工参与的端到端验证
+
+在单独的 Windows 11 测试账户中进行以下验证。用例开始前确认没有 Win Mon 登录启动项和计划任务。
+
+1. 选择有流量的网络，同时显示悬浮窗和任务栏网速。切到断开的网络并等待下次采样，
+   两处上下行均应归零，悬浮图表清空原网络历史。切回原网络，两处读数应同步恢复。
+2. 启用 Start at Sign-in，确认当前用户 Run 项指向带双引号的测试程序路径。
+   选择 Run as administrator，拒绝 UAC，确认原进程和 Run 项保持不变。
+3. 再次选择并允许 UAC。确认进程替换、仅一个托盘入口、菜单两项勾选、
+   Run 项移除，当前 SID 的 Win Mon 登录计划任务使用最高权限和同一可执行文件。
+4. 关闭管理员选项，确认普通进程接管，计划任务移除，Run 项恢复。
+   关闭登录启动并正常退出，确认两类启动注册均已移除。
 
 ## 视觉取证
 

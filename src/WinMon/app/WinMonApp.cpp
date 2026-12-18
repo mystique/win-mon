@@ -34,9 +34,11 @@ BOOL WinMonApp::InitInstance()
     {
         if (guardStatus != ERROR_ACCESS_DENIED)
         {
-            MessageBoxW(nullptr, L"Win Mon could not create its Single Instance guard and will exit.",
-                kProductName, MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+            MessageBoxW(nullptr,
+                        L"Win Mon could not create its Single Instance guard and will exit.",
+                        kProductName, MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
         }
+
         return FALSE;
     }
 
@@ -44,36 +46,42 @@ BOOL WinMonApp::InitInstance()
     {
         // The existing process owns the surface; this launch exits silently.
         ReleaseInstanceGuard();
+
         return FALSE;
     }
 
     if (incoming == privilege::IncomingRestart::Ordinary && settings::IsRunAsAdministrator() &&
         process::IsElevated() != true)
     {
-        const auto result = privilege::Restart(true, nullptr, [this] { ReleaseInstanceGuard(); });
+        const auto result = privilege::Restart(true, nullptr, [this] {
+            ReleaseInstanceGuard();
+        });
         if (result == privilege::RestartResult::Failed)
         {
-            MessageBoxW(nullptr, L"Win Mon could not start as administrator for this Windows account.",
-                kProductName, MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+            MessageBoxW(nullptr,
+                        L"Win Mon could not start as administrator for this Windows account.",
+                        kProductName, MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
         }
         ReleaseInstanceGuard();
+
         return FALSE;
     }
 
-    trayWindow_.SetPrivilegeChangeHandler([this](bool elevated) { ChangePrivilege(elevated); });
+    trayWindow_.SetPrivilegeChangeHandler([this](bool elevated) {
+        ChangePrivilege(elevated);
+    });
     if (!trayWindow_.Initialize())
     {
-        MessageBoxW(
-            nullptr,
-            L"Win Mon could not create its Tray Icon and will exit.",
-            kProductName,
-            MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+        MessageBoxW(nullptr, L"Win Mon could not create its Tray Icon and will exit.", kProductName,
+                    MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
         trayWindow_.Shutdown();
         ReleaseInstanceGuard();
+
         return FALSE;
     }
 
     m_pMainWnd = &trayWindow_;
+
     return TRUE;
 }
 
@@ -81,6 +89,7 @@ int WinMonApp::ExitInstance()
 {
     trayWindow_.Shutdown();
     ReleaseInstanceGuard();
+
     return CWinApp::ExitInstance();
 }
 
@@ -108,7 +117,7 @@ void WinMonApp::ChangePrivilege(bool elevated)
         }
     }
     MessageBoxW(owner, L"Win Mon could not change its permissions or sign-in setting.",
-        kProductName, MB_OK | MB_ICONERROR);
+                kProductName, MB_OK | MB_ICONERROR);
 }
 
 void WinMonApp::ReleaseInstanceGuard() noexcept

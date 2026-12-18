@@ -88,3 +88,31 @@ add_custom_target(visual-evidence
     COMMAND WinMonVisualEvidence "${CMAKE_BINARY_DIR}/visual-evidence"
     DEPENDS WinMonVisualEvidence
     COMMENT "Generate visual evidence for manual review (not an automated test)")
+
+# Keep LLVM optional for building the app. CI requests these targets explicitly.
+find_program(WINMON_FORMAT NAMES clang-format)
+find_program(WINMON_TIDY NAMES clang-tidy)
+file(GLOB_RECURSE checked_sources CONFIGURE_DEPENDS
+    "${PROJECT_SOURCE_DIR}/src/*.cpp" "${PROJECT_SOURCE_DIR}/src/*.h"
+    "${PROJECT_SOURCE_DIR}/tests/*.cpp" "${PROJECT_SOURCE_DIR}/tests/*.h"
+    "${PROJECT_SOURCE_DIR}/tests/*.cs")
+list(FILTER checked_sources EXCLUDE REGEX "/PunctumGlyphs[.]h$")
+
+if(WINMON_FORMAT)
+    add_custom_target(check-format
+        COMMAND "${WINMON_FORMAT}" --dry-run --Werror ${checked_sources}
+        VERBATIM)
+endif()
+
+if(WINMON_TIDY)
+    list(FILTER checked_sources INCLUDE REGEX "[.]cpp$")
+    add_custom_target(check-tidy
+        COMMAND "${WINMON_TIDY}" ${checked_sources} --
+            -std=c++20 -D_AFXDLL -D_DLL -D_MT -DUNICODE -D_UNICODE -DNOMINMAX
+            -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00
+            "-I${PROJECT_SOURCE_DIR}/src/WinMon" "-I${PROJECT_SOURCE_DIR}/src/WinMonCore"
+            "-I${PROJECT_SOURCE_DIR}/tests" "-I${catch2_SOURCE_DIR}/src"
+            "-I${catch2_BINARY_DIR}/generated-includes"
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        VERBATIM)
+endif()

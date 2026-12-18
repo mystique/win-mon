@@ -18,6 +18,7 @@ std::optional<bool> IsElevated() noexcept
     {
         return {};
     }
+
     return elevation.TokenIsElevated != 0;
 }
 
@@ -31,13 +32,16 @@ std::wstring UserSid()
     {
         return {};
     }
+
     wchar_t* text = nullptr;
     if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid, &text))
     {
         return {};
     }
+
     std::wstring sid(text);
     LocalFree(text);
+
     return sid;
 }
 
@@ -51,6 +55,7 @@ std::wstring ExecutablePath()
         return {};
     }
     path.resize(length);
+
     return path;
 }
 }

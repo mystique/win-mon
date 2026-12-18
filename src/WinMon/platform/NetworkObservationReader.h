@@ -26,6 +26,7 @@ public:
         std::function<ClassicConnectionIds()> classification;
         std::function<std::chrono::steady_clock::time_point()> now;
     };
+
     NetworkObservationReader();
     explicit NetworkObservationReader(Sources sources);
     [[nodiscard]] winmon::NetworkObservation Read();

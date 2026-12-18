@@ -23,32 +23,78 @@ public:
     [[nodiscard]] bool Refresh();
     void Shutdown() noexcept;
     [[nodiscard]] static bool IsPrimaryBottomTaskbarAvailable() noexcept;
-    [[nodiscard]] static SIZE SizeForDpi(
-        UINT dpi, bool memoryVisible = false, int amountChars = 3, bool ratesVisible = true,
-        bool gpuVisible = false, bool cpuVisible = false,
-        winmon::TaskbarDisplayStyle style = winmon::TaskbarDisplayStyle::Standard) noexcept;
-    [[nodiscard]] bool RenderToDc(HDC dc, SIZE size, bool lightTheme, bool hitTestableBackground = false) noexcept;
+
+    struct Content
+    {
+        bool rates;
+        bool memory;
+        bool gpu;
+        bool cpu;
+    };
+
+    /// Returns the physical pixel bounds for a particular group selection and memory digit count.
+    [[nodiscard]] static SIZE SizeForDpi(UINT dpi, Content content, int amountChars,
+                                         winmon::TaskbarDisplayStyle style) noexcept;
+    [[nodiscard]] bool RenderToDc(HDC dc, SIZE size, bool lightTheme,
+                                  bool hitTestableBackground) noexcept;
     void SetRates(const std::wstring& uploadText, const std::wstring& downloadText) noexcept;
     [[nodiscard]] bool SetTaskbarDisplayOnLeft(bool left) noexcept;
-    [[nodiscard]] bool IsTaskbarDisplayOnLeft() const noexcept { return taskbarDisplayOnLeft_; }
+
+    [[nodiscard]] bool IsTaskbarDisplayOnLeft() const noexcept
+    {
+        return taskbarDisplayOnLeft_;
+    }
+
     [[nodiscard]] bool SetTaskbarDisplayStyle(winmon::TaskbarDisplayStyle style) noexcept;
-    [[nodiscard]] winmon::TaskbarDisplayStyle GetTaskbarDisplayStyle() const noexcept { return taskbarDisplayStyle_; }
+
+    [[nodiscard]] winmon::TaskbarDisplayStyle GetTaskbarDisplayStyle() const noexcept
+    {
+        return taskbarDisplayStyle_;
+    }
+
     [[nodiscard]] bool IsTaskbarSpaceFree(HWND taskbar, RECT screenCandidate) noexcept;
-    [[nodiscard]] bool IsDisplayVisible() const noexcept { return visible_; }
+
+    [[nodiscard]] bool IsDisplayVisible() const noexcept
+    {
+        return visible_;
+    }
+
     static constexpr int GpuWidth = 74;
     static constexpr int CpuWidth = 74;
     static constexpr int GroupGap = 8; // Extra space around the divider at 96 DPI.
-    bool IsRatesVisible() const noexcept { return ratesVisible_; }
-    void SetContentVisible(bool rates, bool memory, bool gpu = false, bool cpu = false) noexcept;
-    bool IsMemoryVisible() const noexcept { return memoryVisible_; }
-    bool IsGpuVisible() const noexcept { return gpuVisible_; }
-    bool IsCpuVisible() const noexcept { return cpuVisible_; }
+
+    bool IsRatesVisible() const noexcept
+    {
+        return content_.rates;
+    }
+
+    void SetContentVisible(Content content) noexcept;
+
+    bool IsMemoryVisible() const noexcept
+    {
+        return content_.memory;
+    }
+
+    bool IsGpuVisible() const noexcept
+    {
+        return content_.gpu;
+    }
+
+    bool IsCpuVisible() const noexcept
+    {
+        return content_.cpu;
+    }
+
     void SetCpuSample(const CpuSample& sample);
     void SetGpuSample(std::optional<GpuSample> sample);
     void SetMemorySample(const MEMORYSTATUSEX& sample);
     void SetContextMenuOwner(HWND owner, UINT notificationMessage) noexcept;
     void SetContextMenuEnabled(bool enabled) noexcept;
-    [[nodiscard]] bool IsContextMenuEnabled() const noexcept { return contextMenuEnabled_; }
+
+    [[nodiscard]] bool IsContextMenuEnabled() const noexcept
+    {
+        return contextMenuEnabled_;
+    }
 
 private:
     [[nodiscard]] bool RefreshLayout() noexcept;
@@ -82,12 +128,9 @@ private:
     int memoryAmountChars_ = 3;
     std::wstring cpuLoad_ = L"--%";
     std::wstring cpuTemperature_ = L"--\u00b0C";
-    bool cpuVisible_ = false;
+    Content content_{.rates = true, .memory = false, .gpu = false, .cpu = false};
     std::wstring gpuLoad_ = L"--%";
     std::wstring gpuTemperature_ = L"--\u00b0C";
-    bool gpuVisible_ = false;
-    bool ratesVisible_ = true;
-    bool memoryVisible_ = false;
     std::wstring memoryLoad_ = L"--%";
     std::wstring memorySize_ = L"--GB";
     HWND taskbar_ = nullptr; // Borrowed from Explorer; invalidated by shell recovery.

@@ -11,18 +11,47 @@ class FloatingRateDisplay final : public CWnd
 {
 public:
     [[nodiscard]] bool ShowFloating(POINT position, bool restorePosition);
-    [[nodiscard]] bool Refresh() noexcept { return Render(); }
+
+    [[nodiscard]] bool Refresh() noexcept
+    {
+        return Render();
+    }
+
     void Shutdown() noexcept;
     [[nodiscard]] bool SetTextVisible(bool visible) noexcept;
-    [[nodiscard]] bool IsTextVisible() const noexcept { return floatingRenderer_.IsTextVisible(); }
+
+    [[nodiscard]] bool IsTextVisible() const noexcept
+    {
+        return floatingRenderer_.IsTextVisible();
+    }
+
     [[nodiscard]] bool SetChartVisible(bool visible) noexcept;
-    [[nodiscard]] bool IsChartVisible() const noexcept { return floatingRenderer_.IsChartVisible(); }
-    void SetVisibilityChangeHandler(std::function<bool(bool, bool)> handler) { visibilityChangeHandler_ = std::move(handler); }
+
+    [[nodiscard]] bool IsChartVisible() const noexcept
+    {
+        return floatingRenderer_.IsChartVisible();
+    }
+
+    void SetVisibilityChangeHandler(std::function<bool(bool, bool)> handler)
+    {
+        visibilityChangeHandler_ = std::move(handler);
+    }
+
     [[nodiscard]] bool SetOpacity(int percent) noexcept;
-    int GetOpacity() const noexcept { return opacity_; }
-    void ResetHistory() noexcept { floatingRenderer_.ResetHistory(); UpdatePulseTimer(); }
+
+    int GetOpacity() const noexcept
+    {
+        return opacity_;
+    }
+
+    void ResetHistory() noexcept
+    {
+        floatingRenderer_.ResetHistory();
+        UpdatePulseTimer();
+    }
+
     void SetRates(const std::wstring& uploadText, const std::wstring& downloadText,
-        double uploadBytesPerSecond, double downloadBytesPerSecond) noexcept;
+                  double uploadBytesPerSecond, double downloadBytesPerSecond) noexcept;
     void SetContextMenuOwner(HWND owner, UINT notificationMessage) noexcept;
     void SetPositionChangedOwner(HWND owner, UINT notificationMessage) noexcept;
     [[nodiscard]] POINT GetFloatingPosition() const noexcept;

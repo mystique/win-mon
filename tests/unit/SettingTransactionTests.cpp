@@ -11,26 +11,38 @@ TEST_CASE("Setting transactions preserve state and call recovery in order", "[un
     const bool persist = GENERATE(false, true);
     const bool rollback = GENERATE(false, true);
     CAPTURE(apply, persist, rollback);
-    int firstDisplay = 1, secondDisplay = 1, saved = 1;
+    int firstDisplay = 1;
+    int secondDisplay = 1;
+    int saved = 1;
     std::string calls;
     const auto outcome = OperatorSettingTransaction::Commit(
         [&] {
             calls += 'A';
             firstDisplay = 2;
             if (apply)
+            {
                 secondDisplay = 2;
+            }
+
             return apply;
         },
         [&] {
             calls += 'P';
             if (persist)
+            {
                 saved = 2;
+            }
+
             return persist;
         },
         [&] {
             calls += 'R';
             if (rollback)
-                firstDisplay = secondDisplay = 1;
+            {
+                firstDisplay = 1;
+                secondDisplay = 1;
+            }
+
             return rollback;
         });
     if (apply && persist)
@@ -47,12 +59,14 @@ TEST_CASE("Setting transactions preserve state and call recovery in order", "[un
         CHECK(saved == 1);
         if (rollback)
         {
-            CHECK(outcome ==
-                  (apply ? OperatorSettingOutcome::RolledBack : OperatorSettingOutcome::LiveApplicationFailed));
+            CHECK(outcome == (apply ? OperatorSettingOutcome::RolledBack
+                                    : OperatorSettingOutcome::LiveApplicationFailed));
             CHECK(firstDisplay == 1);
             CHECK(secondDisplay == 1);
         }
         else
+        {
             CHECK(outcome == OperatorSettingOutcome::RecoveryRequired);
+        }
     }
 }

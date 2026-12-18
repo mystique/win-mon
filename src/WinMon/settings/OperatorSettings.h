@@ -8,7 +8,7 @@
 
 namespace settings
 {
-[[nodiscard]] winmon::OperatorMenuToggles LoadStartupToggles(bool gpuAvailable = false) noexcept;
+[[nodiscard]] winmon::OperatorMenuToggles LoadStartupToggles(bool gpuAvailable) noexcept;
 [[nodiscard]] bool IsLightTheme() noexcept;
 [[nodiscard]] bool IsRunAsAdministrator() noexcept;
 bool SetRunAsAdministrator(bool enabled) noexcept;

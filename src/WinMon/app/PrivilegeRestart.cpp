@@ -19,9 +19,22 @@ constexpr wchar_t kEventPrefix[] = L"Local\\WinMon.Restart.";
 struct EventNames final
 {
     explicit EventNames(const wchar_t* id) : base(std::wstring(kEventPrefix) + id) {}
-    std::wstring Ready() const { return base + L".Ready"; }
-    std::wstring Proceed() const { return base + L".Proceed"; }
-    std::wstring Cancel() const { return base + L".Cancel"; }
+
+    std::wstring Ready() const
+    {
+        return base + L".Ready";
+    }
+
+    std::wstring Proceed() const
+    {
+        return base + L".Proceed";
+    }
+
+    std::wstring Cancel() const
+    {
+        return base + L".Cancel";
+    }
+
     std::wstring base;
 };
 
@@ -31,8 +44,10 @@ HANDLE CreateRestartEvent(const std::wstring& name, SECURITY_ATTRIBUTES& securit
     if (event != nullptr && GetLastError() == ERROR_ALREADY_EXISTS)
     {
         CloseHandle(event);
+
         return nullptr;
     }
+
     return event;
 }
 
@@ -54,6 +69,7 @@ HANDLE LaunchFromDesktop(const std::wstring& path, const std::wstring& arguments
     {
         return nullptr;
     }
+
     std::vector<std::byte> buffer(bytes);
     auto* attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(buffer.data());
     if (!InitializeProcThreadAttributeList(attributes, 1, 0, &bytes))
@@ -66,16 +82,19 @@ HANDLE LaunchFromDesktop(const std::wstring& path, const std::wstring& arguments
     startup.lpAttributeList = attributes;
     PROCESS_INFORMATION child{};
     // The Explorer parent supplies the shell's user token for the new process.
-    const bool launched = UpdateProcThreadAttribute(attributes, 0,
-        PROC_THREAD_ATTRIBUTE_PARENT_PROCESS, &parent.m_h, sizeof(parent.m_h), nullptr, nullptr) &&
+    const bool launched =
+        UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_PARENT_PROCESS, &parent.m_h,
+                                  sizeof(parent.m_h), nullptr, nullptr) &&
         CreateProcessW(path.c_str(), command.data(), nullptr, nullptr, FALSE,
-            EXTENDED_STARTUPINFO_PRESENT, nullptr, directory.c_str(), &startup.StartupInfo, &child);
+                       EXTENDED_STARTUPINFO_PRESENT, nullptr, directory.c_str(),
+                       &startup.StartupInfo, &child);
     DeleteProcThreadAttributeList(attributes);
     if (!launched)
     {
         return nullptr;
     }
     CloseHandle(child.hThread);
+
     return child.hProcess;
 }
 
@@ -90,12 +109,13 @@ privilege::IncomingRestart AcceptRestart(int count, wchar_t* const* arguments)
     {
         return Result::Cancelled;
     }
+
     const std::wstring_view mode(arguments[2]);
     const bool elevated = mode == L"admin";
     const auto actualElevation = process::IsElevated();
     const auto sid = process::UserSid();
-    if ((!elevated && mode != L"standard") || actualElevation != elevated ||
-        sid.empty() || sid != arguments[4])
+    if ((!elevated && mode != L"standard") || actualElevation != elevated || sid.empty() ||
+        sid != arguments[4])
     {
         return Result::Cancelled;
     }
@@ -111,14 +131,15 @@ privilege::IncomingRestart AcceptRestart(int count, wchar_t* const* arguments)
     ATL::CHandle ready(OpenEventW(EVENT_MODIFY_STATE, FALSE, names.Ready().c_str()));
     ATL::CHandle proceed(OpenEventW(SYNCHRONIZE, FALSE, names.Proceed().c_str()));
     ATL::CHandle cancel(OpenEventW(SYNCHRONIZE, FALSE, names.Cancel().c_str()));
-    if (!ready || !proceed || !cancel ||
-        (elevated && !privilege::SavePreference(true)) || !SetEvent(ready))
+    if (!ready || !proceed || !cancel || (elevated && !privilege::SavePreference(true)) ||
+        !SetEvent(ready))
     {
         return Result::Cancelled;
     }
     const HANDLE decisions[]{cancel, proceed};
     return WaitForMultipleObjects(2, decisions, FALSE, 60000) == WAIT_OBJECT_0 + 1
-        ? Result::Ready : Result::Cancelled;
+               ? Result::Ready
+               : Result::Cancelled;
 }
 }
 
@@ -131,6 +152,7 @@ bool SavePreference(bool elevated)
     {
         return true;
     }
+
     const auto signedIn = autostart::Query(previous);
     if (!signedIn)
     {
@@ -140,6 +162,7 @@ bool SavePreference(bool elevated)
     {
         return settings::SetRunAsAdministrator(elevated);
     }
+
     const auto existing = autostart::Query(elevated);
     if (!existing || (!*existing && !autostart::Enable(elevated)))
     {
@@ -154,6 +177,7 @@ bool SavePreference(bool elevated)
     {
         static_cast<void>(autostart::Disable(elevated));
     }
+
     return false;
 }
 
@@ -165,8 +189,10 @@ IncomingRestart AcceptRestart()
     {
         return IncomingRestart::Cancelled;
     }
+
     const auto result = ::AcceptRestart(count, arguments);
     LocalFree(arguments);
+
     return result;
 }
 
@@ -183,13 +209,13 @@ RestartResult Restart(bool elevated, HWND owner, const std::function<void()>& re
     }
 
     const EventNames names(unique);
-    const auto arguments = std::wstring(kRestartArgument) + (elevated ? L" admin " : L" standard ")
-        + unique + L" " + sid;
+    const auto arguments = std::wstring(kRestartArgument) +
+                           (elevated ? L" admin " : L" standard ") + unique + L" " + sid;
     // A normal replacement must be able to acknowledge an elevated instance's handoff.
     const auto descriptor = L"D:P(A;;GA;;;SY)(A;;GA;;;" + sid + L")S:(ML;;NW;;;ME)";
     PSECURITY_DESCRIPTOR eventDescriptor = nullptr;
-    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            descriptor.c_str(), SDDL_REVISION_1, &eventDescriptor, nullptr))
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(descriptor.c_str(), SDDL_REVISION_1,
+                                                              &eventDescriptor, nullptr))
     {
         return RestartResult::Failed;
     }
@@ -242,10 +268,12 @@ RestartResult Restart(bool elevated, HWND owner, const std::function<void()>& re
         (!elevated && !SavePreference(false)))
     {
         SetEvent(cancel);
+
         return RestartResult::Failed;
     }
     release();
     SetEvent(proceed);
+
     return RestartResult::Restarted;
 }
 }

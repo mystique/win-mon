@@ -5,7 +5,6 @@
 
 #include <windows.h>
 
-
 namespace
 {
 constexpr wchar_t kProductKey[] = L"Software\\Win Mon";
@@ -14,22 +13,18 @@ constexpr wchar_t kFloatingDisplayValue[] = L"FloatingDisplayVisible";
 constexpr wchar_t kFloatingDisplayPositionValue[] = L"FloatingDisplayPosition";
 constexpr wchar_t kTaskbarDisplayPositionValue[] = L"TaskbarDisplayPosition";
 constexpr wchar_t kTaskbarDisplayStyleValue[] = L"TaskbarDisplayStyle";
+
 bool ReadBool(const wchar_t* valueName, bool defaultValue) noexcept
 {
     DWORD value = defaultValue ? 1u : 0u;
     DWORD size = sizeof(value);
-    if (RegGetValueW(
-            HKEY_CURRENT_USER,
-            kProductKey,
-            valueName,
-            RRF_RT_REG_DWORD,
-            nullptr,
-            &value,
-            &size) != ERROR_SUCCESS ||
+    if (RegGetValueW(HKEY_CURRENT_USER, kProductKey, valueName, RRF_RT_REG_DWORD, nullptr, &value,
+                     &size) != ERROR_SUCCESS ||
         size != sizeof(value) || value > 1u)
     {
         return defaultValue;
     }
+
     return value == 1u;
 }
 
@@ -37,13 +32,8 @@ bool WriteFlag(const wchar_t* valueName, bool enabled) noexcept
 {
     const DWORD value = enabled ? 1u : 0u;
     // RegSetKeyValueW creates the product key on first write.
-    const LSTATUS status = RegSetKeyValueW(
-        HKEY_CURRENT_USER,
-        kProductKey,
-        valueName,
-        REG_DWORD,
-        &value,
-        sizeof(value));
+    const LSTATUS status = RegSetKeyValueW(HKEY_CURRENT_USER, kProductKey, valueName, REG_DWORD,
+                                           &value, sizeof(value));
     return status == ERROR_SUCCESS;
 }
 }
@@ -62,23 +52,23 @@ bool SetRunAsAdministrator(bool enabled) noexcept
 
 winmon::OperatorMenuToggles LoadStartupToggles(bool gpuAvailable) noexcept
 {
-    winmon::OperatorMenuToggles toggles{
-        .taskbarContextMenuEnabled = IsTaskbarContextMenuEnabled(),
-        .floatingDisplayEnabled = IsFloatingDisplayEnabled(),
-        .taskbarDisplayOnLeft = IsTaskbarDisplayOnLeft(),
-        .floatingTextVisible = IsFloatingTextVisible(),
-        .floatingChartsVisible = AreFloatingChartsVisible(),
-        .floatingDisplayOpacity = GetFloatingDisplayOpacity(),
-        .taskbarTextVisible = IsTaskbarTextVisible(),
-        .trayIconVisible = IsTrayIconVisible(),
-        .taskbarMemoryVisible = IsTaskbarMemoryVisible(),
-        .taskbarRatesVisible = IsTaskbarRatesVisible(),
-        .gpuAvailable = gpuAvailable,
-        .gpuVisible = gpuAvailable && ReadBool(L"TaskbarGpuVisible", false),
-        .cpuVisible = IsTaskbarCpuVisible(),
-        .taskbarDisplayStyle = GetTaskbarDisplayStyle()};
-    if (!toggles.taskbarRatesVisible && !toggles.taskbarMemoryVisible &&
-        !toggles.gpuVisible && !toggles.cpuVisible)
+    winmon::OperatorMenuToggles toggles{.taskbarContextMenuEnabled = IsTaskbarContextMenuEnabled(),
+                                        .floatingDisplayEnabled = IsFloatingDisplayEnabled(),
+                                        .taskbarDisplayOnLeft = IsTaskbarDisplayOnLeft(),
+                                        .floatingTextVisible = IsFloatingTextVisible(),
+                                        .floatingChartsVisible = AreFloatingChartsVisible(),
+                                        .floatingDisplayOpacity = GetFloatingDisplayOpacity(),
+                                        .taskbarTextVisible = IsTaskbarTextVisible(),
+                                        .trayIconVisible = IsTrayIconVisible(),
+                                        .taskbarMemoryVisible = IsTaskbarMemoryVisible(),
+                                        .taskbarRatesVisible = IsTaskbarRatesVisible(),
+                                        .gpuAvailable = gpuAvailable,
+                                        .gpuVisible =
+                                            gpuAvailable && ReadBool(L"TaskbarGpuVisible", false),
+                                        .cpuVisible = IsTaskbarCpuVisible(),
+                                        .taskbarDisplayStyle = GetTaskbarDisplayStyle()};
+    if (!toggles.taskbarRatesVisible && !toggles.taskbarMemoryVisible && !toggles.gpuVisible &&
+        !toggles.cpuVisible)
     {
         toggles.taskbarRatesVisible = true;
         // Keep saved content preferences for the next successful probe.
@@ -91,22 +81,21 @@ winmon::OperatorMenuToggles LoadStartupToggles(bool gpuAvailable) noexcept
         static_cast<void>(SetTrayIconVisible(true));
         static_cast<void>(SetFloatingDisplayEnabled(true));
     }
+
     return toggles;
 }
+
 bool IsLightTheme() noexcept
 {
-    DWORD value = 0, size = sizeof(value);
-    return RegGetValueW(
-               HKEY_CURRENT_USER,
-               L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-               L"AppsUseLightTheme",
-               RRF_RT_REG_DWORD,
-               nullptr,
-               &value,
-               &size) == ERROR_SUCCESS &&
-        size == sizeof(value) && value != 0;
-}
+    DWORD value = 0;
+    DWORD size = sizeof(value);
 
+    return RegGetValueW(HKEY_CURRENT_USER,
+                        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                        L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value,
+                        &size) == ERROR_SUCCESS &&
+           size == sizeof(value) && value != 0;
+}
 
 bool IsTaskbarTextVisible() noexcept
 {
@@ -130,22 +119,36 @@ bool SetTrayIconVisible(bool visible) noexcept
 
 int GetFloatingDisplayOpacity() noexcept
 {
-    DWORD value = 100, size = sizeof(value);
-    if (RegGetValueW(HKEY_CURRENT_USER,kProductKey,L"FloatingDisplayOpacity",RRF_RT_REG_DWORD,
-            nullptr,&value,&size) != ERROR_SUCCESS || size != sizeof(value) || value < 10 || value > 100) return 100;
-    return static_cast<int>((value+5)/10*10);
+    DWORD value = 100;
+    DWORD size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, kProductKey, L"FloatingDisplayOpacity", RRF_RT_REG_DWORD,
+                     nullptr, &value, &size) != ERROR_SUCCESS ||
+        size != sizeof(value) || value < 10 || value > 100)
+    {
+        return 100;
+    }
+
+    return static_cast<int>((value + 5) / 10 * 10);
 }
 
 bool SetFloatingDisplayOpacity(int percent) noexcept
 {
-    if (percent < 10 || percent > 100 || percent % 10 != 0) return false;
+    if (percent < 10 || percent > 100 || percent % 10 != 0)
+    {
+        return false;
+    }
+
     const DWORD value = static_cast<DWORD>(percent);
-    return RegSetKeyValueW(HKEY_CURRENT_USER,kProductKey,L"FloatingDisplayOpacity",REG_DWORD,&value,sizeof(value)) == ERROR_SUCCESS;
+
+    return RegSetKeyValueW(HKEY_CURRENT_USER, kProductKey, L"FloatingDisplayOpacity", REG_DWORD,
+                           &value, sizeof(value)) == ERROR_SUCCESS;
 }
+
 bool AreFloatingChartsVisible() noexcept
 {
     return ReadBool(L"FloatingChartsVisible", true);
 }
+
 bool SetFloatingChartsVisible(bool visible) noexcept
 {
     return WriteFlag(L"FloatingChartsVisible", visible);
@@ -155,6 +158,7 @@ bool IsFloatingTextVisible() noexcept
 {
     return ReadBool(L"FloatingTextVisible", true);
 }
+
 bool SetFloatingTextVisible(bool visible) noexcept
 {
     return WriteFlag(L"FloatingTextVisible", visible);
@@ -207,22 +211,28 @@ bool SetTaskbarDisplayOnLeft(bool left) noexcept
 
 winmon::TaskbarDisplayStyle GetTaskbarDisplayStyle() noexcept
 {
-    DWORD value = 0, size = sizeof(value);
+    DWORD value = 0;
+    DWORD size = sizeof(value);
     if (RegGetValueW(HKEY_CURRENT_USER, kProductKey, kTaskbarDisplayStyleValue, RRF_RT_REG_DWORD,
-            nullptr, &value, &size) != ERROR_SUCCESS || size != sizeof(value) ||
-        value > static_cast<DWORD>(winmon::TaskbarDisplayStyle::Condensed))
+                     nullptr, &value, &size) != ERROR_SUCCESS ||
+        size != sizeof(value) || value > static_cast<DWORD>(winmon::TaskbarDisplayStyle::Condensed))
     {
         return winmon::TaskbarDisplayStyle::Standard;
     }
+
     return static_cast<winmon::TaskbarDisplayStyle>(value);
 }
 
 bool SetTaskbarDisplayStyle(winmon::TaskbarDisplayStyle style) noexcept
 {
     const DWORD value = static_cast<DWORD>(style);
-    if (value > static_cast<DWORD>(winmon::TaskbarDisplayStyle::Condensed)) return false;
-    return RegSetKeyValueW(HKEY_CURRENT_USER, kProductKey, kTaskbarDisplayStyleValue,
-        REG_DWORD, &value, sizeof(value)) == ERROR_SUCCESS;
+    if (value > static_cast<DWORD>(winmon::TaskbarDisplayStyle::Condensed))
+    {
+        return false;
+    }
+
+    return RegSetKeyValueW(HKEY_CURRENT_USER, kProductKey, kTaskbarDisplayStyleValue, REG_DWORD,
+                           &value, sizeof(value)) == ERROR_SUCCESS;
 }
 
 bool IsTaskbarContextMenuEnabled() noexcept
@@ -248,25 +258,16 @@ bool SetFloatingDisplayEnabled(bool enabled) noexcept
 bool GetFloatingDisplayPosition(POINT& position) noexcept
 {
     DWORD size = sizeof(position);
-    return RegGetValueW(
-               HKEY_CURRENT_USER,
-               kProductKey,
-               kFloatingDisplayPositionValue,
-               RRF_RT_REG_BINARY,
-               nullptr,
-               &position,
-               &size) == ERROR_SUCCESS && size == sizeof(position);
+
+    return RegGetValueW(HKEY_CURRENT_USER, kProductKey, kFloatingDisplayPositionValue,
+                        RRF_RT_REG_BINARY, nullptr, &position, &size) == ERROR_SUCCESS &&
+           size == sizeof(position);
 }
 
 bool SetFloatingDisplayPosition(POINT position) noexcept
 {
-    return RegSetKeyValueW(
-               HKEY_CURRENT_USER,
-               kProductKey,
-               kFloatingDisplayPositionValue,
-               REG_BINARY,
-               &position,
-               sizeof(position)) == ERROR_SUCCESS;
+    return RegSetKeyValueW(HKEY_CURRENT_USER, kProductKey, kFloatingDisplayPositionValue,
+                           REG_BINARY, &position, sizeof(position)) == ERROR_SUCCESS;
 }
 
 }

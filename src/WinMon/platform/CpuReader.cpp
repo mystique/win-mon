@@ -27,6 +27,7 @@ bool HasTemperatureLibraries(const std::wstring& directory)
             return false;
         }
     }
+
     return true;
 }
 
@@ -54,6 +55,7 @@ std::wstring FindTemperatureDirectory()
     {
         directory += L'\\';
     }
+
     return HasTemperatureLibraries(directory) ? directory : std::wstring{};
 }
 }
@@ -90,6 +92,7 @@ void CpuReader::Stop() noexcept
         std::lock_guard lock(mutex_);
         stopRequested_ = true;
     }
+
     readyToRead_.notify_one();
     worker_.join();
     temperature_ = {};
@@ -106,6 +109,7 @@ CpuSample CpuReader::Read()
         readRequested_ = true;
         readyToRead_.notify_one();
     }
+
     return {load, temperature_.Current(CpuTemperatureState::Clock::now())};
 }
 
@@ -116,6 +120,7 @@ void CpuReader::Run()
     bool sdkReady = false;
 
     std::unique_lock lock(mutex_);
+
     while (!stopRequested_)
     {
         readRequested_ = false;
@@ -136,6 +141,7 @@ void CpuReader::Run()
                 nextProbe = Clock::now() + kTemperatureRetryInterval;
             }
         }
+
         const auto celsius = sdkReady ? ReadTemperature() : std::nullopt;
         lock.lock();
         if (sdkReady)
@@ -151,7 +157,10 @@ void CpuReader::Run()
                 lock.lock();
             }
         }
-        readyToRead_.wait(lock, [this] { return stopRequested_ || readRequested_; });
+
+        readyToRead_.wait(lock, [this] {
+            return stopRequested_ || readRequested_;
+        });
     }
     lock.unlock();
     UnloadTemperatureSdk();
@@ -170,21 +179,25 @@ bool CpuReader::InitializeTemperatureSdk()
     {
         return false;
     }
+
     module_ = LoadLibraryExW((directory + kTemperatureLibrary).c_str(), nullptr, kLibrarySearch);
     if (!module_)
     {
         return false;
     }
+
     const auto init = reinterpret_cast<int (*)()>(GetProcAddress(module_, "InitCPUIDSDK"));
-    const auto freeSdk = reinterpret_cast<decltype(freeSdk_)>(
-        GetProcAddress(module_, "freeCPUIDSDK"));
+    const auto freeSdk =
+        reinterpret_cast<decltype(freeSdk_)>(GetProcAddress(module_, "freeCPUIDSDK"));
     update_ = reinterpret_cast<decltype(update_)>(GetProcAddress(module_, "updateCPUData"));
     getData_ = reinterpret_cast<decltype(getData_)>(GetProcAddress(module_, "getCPUData"));
     if (!init || !freeSdk || !update_ || !getData_)
     {
         return false;
     }
+
     freeSdk_ = freeSdk;
+
     return init() == 1;
 }
 
@@ -193,8 +206,8 @@ std::optional<unsigned> CpuReader::ReadLoad()
     const bool firstSample = !loadQuery_;
     if (firstSample &&
         (PdhOpenQueryW(nullptr, 0, &loadQuery_) != ERROR_SUCCESS ||
-            PdhAddEnglishCounterW(loadQuery_, L"\\Processor Information(_Total)\\% Processor Time",
-                0, &loadCounter_) != ERROR_SUCCESS))
+         PdhAddEnglishCounterW(loadQuery_, L"\\Processor Information(_Total)\\% Processor Time", 0,
+                               &loadCounter_) != ERROR_SUCCESS))
     {
         CloseLoadQuery();
         return {};
@@ -206,12 +219,14 @@ std::optional<unsigned> CpuReader::ReadLoad()
     }
     PDH_FMT_COUNTERVALUE load{};
     if (!firstSample &&
-        PdhGetFormattedCounterValue(loadCounter_, PDH_FMT_DOUBLE, nullptr, &load) == ERROR_SUCCESS &&
+        PdhGetFormattedCounterValue(loadCounter_, PDH_FMT_DOUBLE, nullptr, &load) ==
+            ERROR_SUCCESS &&
         (load.CStatus == PDH_CSTATUS_VALID_DATA || load.CStatus == PDH_CSTATUS_NEW_DATA) &&
         load.doubleValue >= 0 && load.doubleValue <= 100)
     {
         return static_cast<unsigned>(std::lround(load.doubleValue));
     }
+
     return {};
 }
 
@@ -242,6 +257,7 @@ void CpuReader::UnloadTemperatureSdk() noexcept
         FreeLibrary(sdkModule_);
         sdkModule_ = nullptr;
     }
+
     update_ = nullptr;
     getData_ = nullptr;
 }
@@ -262,25 +278,29 @@ std::optional<int> CpuReader::ReadTemperature() const
     {
         return {};
     }
+
     const auto colon = json.find_first_not_of(whitespace, field + key.size());
     if (colon == std::string_view::npos || json[colon] != ':')
     {
         return {};
     }
+
     const auto value = json.find_first_not_of(whitespace, colon + 1);
     if (value == std::string_view::npos)
     {
         return {};
     }
+
     double celsius = 0;
     const auto end = json.data() + json.size();
     const auto result = std::from_chars(json.data() + value, end, celsius);
     const auto separator = json.find_first_not_of(whitespace, result.ptr - json.data());
     if (result.ec != std::errc{} || separator == std::string_view::npos ||
-        (json[separator] != ',' && json[separator] != '}') ||
-        !std::isfinite(celsius) || celsius <= -99.5 || celsius >= 999.5)
+        (json[separator] != ',' && json[separator] != '}') || !std::isfinite(celsius) ||
+        celsius <= -99.5 || celsius >= 999.5)
     {
         return {};
     }
+
     return static_cast<int>(std::lround(celsius));
 }

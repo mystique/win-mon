@@ -46,6 +46,13 @@ jobs:
             default { throw "No CMake generator mapped for Visual Studio $vsVersion" }
           }
           cmake -S . -B build -G $generator -A x64 -DWINMON_INTERACTIVE_TESTS=OFF
+      - name: Check source formatting and C++ conventions
+        if: matrix.configuration == 'Release'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cmake --build build --config Release --target check-format check-tidy
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build
         run: cmake --build build --config ${{ matrix.configuration }} --parallel
       - name: Test
