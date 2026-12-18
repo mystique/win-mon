@@ -9,6 +9,6 @@
 
 #define WINMON_VERSION_MAJOR 1
 #define WINMON_VERSION_MINOR 6
-#define WINMON_VERSION_PATCH 1
+#define WINMON_VERSION_PATCH 2
 // RC does not concatenate adjacent strings. release.yml checks this matches the numbers above.
-#define WINMON_FULL_VERSION_TEXT "1.6.1.0\0"
+#define WINMON_FULL_VERSION_TEXT "1.6.2.0\0"
