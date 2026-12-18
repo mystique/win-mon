@@ -146,15 +146,9 @@ bool TrayMessageWindow::Initialize()
         Shutdown();
         return false;
     }
-    if (floatingDisplayEnabled_)
+    if (floatingDisplayEnabled_ && ShowSavedFloatingDisplay())
     {
-        POINT position{};
-        if (floatingRateDisplay_.ShowFloating(
-                position,
-                settings::GetFloatingDisplayPosition(position)))
-        {
-            SaveFloatingDisplayPosition();
-        }
+        SaveFloatingDisplayPosition();
     }
     MaintainMenuAccess();
     cpuReader_.Start();
@@ -349,6 +343,14 @@ void TrayMessageWindow::CancelRecovery() noexcept
     if (!shellRecoveryTimerActive_) return;
     KillTimer(kShellRecoveryTimer);
     shellRecoveryTimerActive_ = false;
+}
+
+bool TrayMessageWindow::ShowSavedFloatingDisplay()
+{
+    POINT position{};
+    const bool restored = settings::GetFloatingDisplayPosition(position);
+
+    return floatingRateDisplay_.ShowFloating(position, restored);
 }
 
 void TrayMessageWindow::SaveFloatingDisplayPosition()
@@ -549,8 +551,7 @@ void TrayMessageWindow::ExecuteOperatorAction(winmon::OperatorAction action)
         const auto applyFloating = [&](bool show) {
             floatingDisplayEnabled_ = show;
             if (!show) { floatingRateDisplay_.Shutdown(); return true; }
-            POINT position{};
-            return floatingRateDisplay_.ShowFloating(position, settings::GetFloatingDisplayPosition(position));
+            return ShowSavedFloatingDisplay();
         };
         if (winmon::OperatorSettingTransaction::Commit(
                 [&] { return applyFloating(enabled); },

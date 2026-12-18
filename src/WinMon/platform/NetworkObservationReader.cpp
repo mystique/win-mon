@@ -84,7 +84,13 @@ winmon::NetworkObservation NetworkObservationReader::Read()
 {
     const auto rows = sources_.rows();
     const auto sampledAt = sources_.now();
-    if (!rows) return {{}, false, sampledAt};
+    if (!rows)
+    {
+        // A failed read invalidates selection and rate baselines like an empty enumeration,
+        // but it supplies no topology with which to refresh the classification cache.
+        return {{}, false, sampledAt};
+    }
+
     std::vector<GUID> interfaces;
     interfaces.reserve(rows->size());
     for (const auto& row : *rows) interfaces.push_back(row.InterfaceGuid);

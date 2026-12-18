@@ -36,6 +36,7 @@ private:
     void CancelRecovery() noexcept override;
     [[nodiscard]] HICON LoadTrayIcon() const noexcept;
     void UpdateTrayIconTheme() noexcept;
+    [[nodiscard]] bool ShowSavedFloatingDisplay();
     void SaveFloatingDisplayPosition();
     void MaintainMenuAccess();
 

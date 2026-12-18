@@ -51,6 +51,7 @@ catch_discover_tests(WinMonUnitTests TEST_PREFIX "unit/" PROPERTIES LABELS unit 
 
 add_executable(WinMonIntegrationTests
     support/WindowsMain.cpp
+    integration/NetworkSessionTests.cpp
     integration/SettingsTests.cpp
     integration/LaunchAtLoginTests.cpp
     integration/FloatingRendererTests.cpp
@@ -75,7 +76,7 @@ if(WINMON_INTERACTIVE_TESTS)
         PROPERTIES LABELS acceptance TIMEOUT 30 RESOURCE_LOCK winmon_desktop SKIP_REGULAR_EXPRESSION "SKIPPED")
     find_program(WINMON_POWERSHELL NAMES pwsh REQUIRED)
     add_test(NAME acceptance/ApplicationLifecycle COMMAND "${WINMON_POWERSHELL}"
-        -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/acceptance/windows-smoke.ps1"
+        -NoProfile -NonInteractive -File "${CMAKE_CURRENT_SOURCE_DIR}/acceptance/windows-smoke.ps1"
         -Executable "$<TARGET_FILE:WinMon>")
     set_tests_properties(acceptance/ApplicationLifecycle PROPERTIES
         LABELS acceptance TIMEOUT 60 RESOURCE_LOCK winmon_desktop)

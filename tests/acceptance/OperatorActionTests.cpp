@@ -119,3 +119,24 @@ TEST_CASE_METHOD(OperatorFixture, "Commands reject closing the last currently av
     CHECK(host.MenuToggles().floatingDisplayAvailable);
     CHECK(settings::IsFloatingDisplayEnabled());
 }
+
+TEST_CASE_METHOD(OperatorFixture, "Reopening the floating display restores the saved desktop point",
+                 "[acceptance][settings]")
+{
+    const auto bounds = test::WindowBounds(body());
+    const POINT point{bounds.left - 8, bounds.top + 8};
+    host.ExecuteOperatorAction({winmon::OperatorActionKind::HideFloatingDisplay});
+    REQUIRE_FALSE(host.MenuToggles().floatingDisplayAvailable);
+    REQUIRE(settings::SetFloatingDisplayPosition(point));
+
+    host.ExecuteOperatorAction({winmon::OperatorActionKind::ShowFloatingDisplay});
+    REQUIRE(host.MenuToggles().floatingDisplayAvailable);
+    const auto restored = test::WindowBounds(body());
+    CHECK(restored.left == point.x);
+    CHECK(restored.top == point.y);
+
+    POINT saved{};
+    REQUIRE(settings::GetFloatingDisplayPosition(saved));
+    CHECK(saved.x == point.x);
+    CHECK(saved.y == point.y);
+}
