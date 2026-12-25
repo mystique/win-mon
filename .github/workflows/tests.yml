@@ -45,7 +45,16 @@ jobs:
             18 { 'Visual Studio 18 2026' }
             default { throw "No CMake generator mapped for Visual Studio $vsVersion" }
           }
-          cmake -S . -B build -G $generator -A x64 -DWINMON_INTERACTIVE_TESTS=OFF
+          $options = @()
+          if ('${{ matrix.configuration }}' -eq 'Release') {
+            # The runner's standalone LLVM can predate the Clang required by MSVC's STL.
+            $tidy = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.ATLMFC -find 'VC\Tools\Llvm\x64\bin\clang-tidy.exe'
+            if (-not $tidy) { throw 'Visual Studio clang-tidy was not found' }
+            Write-Host "Using $tidy with Visual Studio $vsVersion"
+            & $tidy --version
+            $options += "-DWINMON_TIDY:FILEPATH=$tidy"
+          }
+          cmake -S . -B build -G $generator -A x64 -DWINMON_INTERACTIVE_TESTS=OFF @options
       - name: Check source formatting and C++ conventions
         if: matrix.configuration == 'Release'
         shell: pwsh
