@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
+/// Samples CPU load independently of the background firmware and SDK temperature probes.
 #include "platform/CpuReader.h"
+#include "platform/AsusCpuTemperature.h"
 #include "platform/ProcessIdentity.h"
 
 #include <pdhmsg.h>
@@ -113,8 +115,12 @@ winmon::CpuSample CpuReader::Read()
     return {load, temperature_.Current(winmon::CpuTemperatureState::Clock::now())};
 }
 
+// Keep a working SDK active across missed samples. If initialization fails, a working
+// firmware sensor avoids blocking subsequent samples on repeated slow SDK startup.
 void CpuReader::Run()
 {
+    std::optional<AsusCpuTemperature> asus;
+    bool firmwareOnly = false;
     using Clock = winmon::CpuTemperatureState::Clock;
     auto nextProbe = Clock::time_point::min();
     bool sdkReady = false;
@@ -125,7 +131,8 @@ void CpuReader::Run()
     {
         readRequested_ = false;
         lock.unlock();
-        if (!sdkReady && Clock::now() >= nextProbe)
+        const bool probe = !firmwareOnly && !sdkReady && Clock::now() >= nextProbe;
+        if (probe)
         {
             try
             {
@@ -142,15 +149,31 @@ void CpuReader::Run()
             }
         }
 
-        const auto celsius = sdkReady ? ReadTemperature() : std::nullopt;
+        auto celsius = sdkReady ? ReadTemperature() : std::nullopt;
+        // Some SDK versions report zero when the sensor is missing. Preserve zero on
+        // machines without a better reading, as it can also be a legitimate temperature.
+        if ((probe || sdkReady || firmwareOnly) && (!celsius || *celsius == 0))
+        {
+            if (!asus)
+            {
+                asus.emplace();
+            }
+            if (const auto firmware = asus->Read())
+            {
+                celsius = firmware;
+                firmwareOnly = !sdkReady;
+            }
+        }
+
         lock.lock();
-        if (sdkReady)
+        if (firmwareOnly || sdkReady)
         {
             const auto now = Clock::now();
             temperature_.Record(celsius, now);
             if (temperature_.ShouldRestart(now))
             {
                 temperature_ = {};
+                firmwareOnly = false;
                 sdkReady = false;
                 lock.unlock();
                 UnloadTemperatureSdk();
@@ -262,9 +285,14 @@ void CpuReader::UnloadTemperatureSdk() noexcept
     getData_ = nullptr;
 }
 
+// Parse the wrapper's temperature field only after a successful refresh.
 std::optional<int> CpuReader::ReadTemperature() const
 {
-    update_();
+    // A failed refresh can leave the previous JSON in the wrapper's buffer.
+    if (update_() != 1)
+    {
+        return {};
+    }
     const char* data = getData_();
     if (!data)
     {

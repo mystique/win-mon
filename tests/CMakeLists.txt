@@ -21,6 +21,7 @@ target_include_directories(WinMonTestRendering PUBLIC ../src/WinMon)
 target_link_libraries(WinMonTestRendering PUBLIC d2d1 windowscodecs ole32)
 
 add_library(WinMonTestWindows STATIC
+    ../src/WinMon/platform/AsusCpuTemperature.cpp
     ../src/WinMon/platform/CpuReader.cpp
     ../src/WinMon/platform/NvidiaGpuReader.cpp
     ../src/WinMon/platform/LaunchAtLogin.cpp
@@ -52,6 +53,14 @@ target_include_directories(WinMonUnitTests PRIVATE .)
 target_link_libraries(WinMonUnitTests PRIVATE Catch2::Catch2 WinMonCore WinMonTestNetwork WinMonTestRendering)
 set_property(TARGET WinMonUnitTests PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 catch_discover_tests(WinMonUnitTests TEST_PREFIX "unit/" PROPERTIES LABELS unit TIMEOUT 15)
+
+option(WINMON_CPU_SENSOR_TEST "Test live CPU temperature on an elevated sensor-equipped PC" OFF)
+if(WINMON_CPU_SENSOR_TEST)
+    add_executable(WinMonCpuSensorTest integration/CpuSensorTest.cpp)
+    target_link_libraries(WinMonCpuSensorTest PRIVATE WinMonTestWindows)
+    add_test(NAME integration/CpuSensor COMMAND WinMonCpuSensorTest)
+    set_tests_properties(integration/CpuSensor PROPERTIES LABELS integration TIMEOUT 30)
+endif()
 
 add_executable(WinMonIntegrationTests
     support/WindowsMain.cpp
